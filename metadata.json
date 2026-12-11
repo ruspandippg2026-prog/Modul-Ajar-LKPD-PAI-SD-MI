@@ -1,0 +1,6 @@
+{
+  "name": "Modul Ajar & LKPD PAI SD/MI",
+  "description": "Generator Modul Ajar, LKPD, dan Lampiran Lengkap Mapel PAI & Agama Jenjang SD/MI Kurikulum Merdeka dengan penyimpanan terpusat dan manajemen akun guru.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
