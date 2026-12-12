@@ -1,0 +1,214 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Teacher or admin user profile linked to Firebase Authentication UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the teacher or admin.",
+          "minLength": 1,
+          "maxLength": 150
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified email address of the user.",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "teacher"],
+          "description": "Application RBAC role."
+        },
+        "schoolName": {
+          "type": "string",
+          "description": "School or madrasah name.",
+          "maxLength": 200
+        },
+        "nip": {
+          "type": "string",
+          "description": "Teacher NIP or NUPTK identifier.",
+          "maxLength": 60
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-assigned creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-assigned last update timestamp."
+        }
+      },
+      "required": ["uid", "name", "email", "role", "createdAt", "updatedAt"]
+    },
+    "AdminRegistry": {
+      "title": "AdminRegistry",
+      "description": "Trusted admin role registry keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the administrator.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified administrator email address.",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-assigned creation timestamp."
+        }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "SavedModule": {
+      "title": "SavedModule",
+      "description": "Teaching module, TP, ATP, and curriculum attachments owned by a teacher or admin.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the module owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sqliteModuleId": {
+          "type": "integer",
+          "description": "Optional paired SQLite module ID for backend sync."
+        },
+        "title": {
+          "type": "string",
+          "description": "Title of the teaching module.",
+          "minLength": 1,
+          "maxLength": 250
+        },
+        "jenjang": {
+          "type": "string",
+          "enum": ["SD", "MI"],
+          "description": "School level."
+        },
+        "mapel": {
+          "type": "string",
+          "description": "Subject name.",
+          "minLength": 1,
+          "maxLength": 150
+        },
+        "fase": {
+          "type": "string",
+          "enum": ["Fase A", "Fase B", "Fase C"],
+          "description": "Kurikulum Merdeka learning phase."
+        },
+        "kelas": {
+          "type": "string",
+          "description": "Class level (Kelas 1..Kelas 6).",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "semester": {
+          "type": "string",
+          "enum": ["1", "2"],
+          "description": "Academic semester."
+        },
+        "pertemuanCount": {
+          "type": "integer",
+          "description": "Number of meetings (1, 2, or 3)."
+        },
+        "schoolName": {
+          "type": "string",
+          "description": "School or madrasah name.",
+          "maxLength": 200
+        },
+        "teacherName": {
+          "type": "string",
+          "description": "Author teacher display name.",
+          "maxLength": 150
+        },
+        "materiPokok": {
+          "type": "string",
+          "description": "Core lesson topic.",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "tujuanPembelajaran": {
+          "type": "array",
+          "description": "Bounded list of Tujuan Pembelajaran items."
+        },
+        "alurTujuanPembelajaran": {
+          "type": "array",
+          "description": "Bounded list of Alur Tujuan Pembelajaran stages."
+        },
+        "inputData": {
+          "type": "object",
+          "description": "Structured module form configuration without binary image blobs."
+        },
+        "contentData": {
+          "type": "object",
+          "description": "Structured generated teaching module content and attachments."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-assigned creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-assigned last update timestamp."
+        }
+      },
+      "required": [
+        "ownerUid",
+        "title",
+        "jenjang",
+        "mapel",
+        "fase",
+        "kelas",
+        "semester",
+        "pertemuanCount",
+        "schoolName",
+        "teacherName",
+        "materiPokok",
+        "tujuanPembelajaran",
+        "alurTujuanPembelajaran",
+        "inputData",
+        "contentData",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profiles isolated to the owner or verified admin."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRegistry" },
+      "description": "Trusted administrator role lookup registry."
+    },
+    "/modules/{moduleId}": {
+      "schema": { "$ref": "#/entities/SavedModule" },
+      "description": "Teaching modules owned by authenticated teachers and managed by admins."
+    }
+  }
+}

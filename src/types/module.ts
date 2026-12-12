@@ -52,6 +52,7 @@ export interface ModuleFormInput {
   materiPokok: string;
   capaianPembelajaran: string;
   tujuanPembelajaran: string;
+  alurTujuanPembelajaran?: string;
   modelPembelajaran: string;
   profilPancasila: string[];
   profilRahmatan: string[];
@@ -77,6 +78,7 @@ export interface PertemuanDetail {
 export interface GeneratedModuleContent {
   desainPembelajaran: {
     tujuanPembelajaran: string[];
+    alurTujuanPembelajaran?: string[];
     pemahamanBermakna: string;
     pertanyaanPemantik: string[];
     kemitraanPembelajaran: string;
@@ -222,6 +224,7 @@ export interface KktpItem {
 }
 
 export interface KktpData {
+  mapel?: string;
   materiPokok: string;
   kkmAtauBatasTuntas: number;
   deskripsiKriteriaUmum: string;

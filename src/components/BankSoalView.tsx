@@ -40,16 +40,28 @@ export const BankSoalView: React.FC<BankSoalViewProps> = ({
   const handleGenerateBankSoal = async () => {
     setGenerating(true);
     try {
+      const lightweightInput: ModuleFormInput = {
+        ...input,
+        teacherSignature: '',
+        headmasterSignature: '',
+        schoolStamp: '',
+      };
       const res = await fetch('/api/generate-bank-soal', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${authToken}`,
         },
-        body: JSON.stringify({ input, content }),
+        body: JSON.stringify({ input: lightweightInput, content }),
       });
-      const data = await res.json();
-      if (!res.ok) {
+      const rawText = await res.text();
+      let data: { bankSoal50?: BankSoalData; error?: string } = {};
+      try {
+        data = rawText ? (JSON.parse(rawText) as { bankSoal50?: BankSoalData; error?: string }) : {};
+      } catch {
+        data = {};
+      }
+      if (!res.ok || !data.bankSoal50) {
         onNotify(data.error || 'Gagal menyusun Kisi-Kisi & 50 Soal + 5 Esai.');
         return;
       }

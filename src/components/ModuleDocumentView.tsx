@@ -15,7 +15,11 @@ import {
   PenLine,
   UserCheck,
 } from 'lucide-react';
-import { getDimensiProfilLulusanDetail, getSubjectProfile } from '../data/paiCurriculum';
+import {
+  getDimensiProfilLulusanDetail,
+  getSubjectProfile,
+  getSuggestedAtpList,
+} from '../data/paiCurriculum';
 import type { GeneratedModuleContent, ModuleFormInput } from '../types/module';
 import { PengesahanSignaturesBlock } from './PengesahanSignaturesBlock';
 
@@ -47,6 +51,18 @@ export const ModuleDocumentView: React.FC<ModuleDocumentViewProps> = ({
 }) => {
   const semesterLabel = input.semester === '1' ? 'Semester 1 (Ganjil)' : 'Semester 2 (Genap)';
   const subjectProfile = getSubjectProfile(input.mapel);
+  const atpList =
+    content.desainPembelajaran.alurTujuanPembelajaran &&
+    content.desainPembelajaran.alurTujuanPembelajaran.length > 0
+      ? content.desainPembelajaran.alurTujuanPembelajaran
+      : getSuggestedAtpList(
+          input.mapel,
+          input.fase,
+          input.kelas,
+          input.semester,
+          input.pertemuanCount,
+          input.materiPokok,
+        );
   const alokasiDisplay = input.alokasiWaktu.toLowerCase().includes('pertemuan')
     ? input.alokasiWaktu
     : `${input.alokasiWaktu} (${input.pertemuanCount}x Pertemuan)`;
@@ -242,8 +258,21 @@ export const ModuleDocumentView: React.FC<ModuleDocumentViewProps> = ({
               </div>
               <hr className="border-slate-200/80" />
               <div>
+                <span className="text-xs font-extrabold text-emerald-800 uppercase tracking-widest block mb-2">
+                  3. Alur Tujuan Pembelajaran (ATP)
+                </span>
+                <ol className="list-decimal list-outside ml-5 text-xs sm:text-sm text-slate-700 space-y-2 doc-right-align">
+                  {atpList.map((atp, idx) => (
+                    <li key={idx} className="doc-right-align">
+                      {atp}
+                    </li>
+                  ))}
+                </ol>
+              </div>
+              <hr className="border-slate-200/80" />
+              <div>
                 <span className="text-xs font-extrabold text-emerald-800 uppercase tracking-widest block mb-1.5">
-                  3. Pemahaman Bermakna & Pertanyaan Pemantik
+                  4. Pemahaman Bermakna & Pertanyaan Pemantik
                 </span>
                 <p className="text-xs sm:text-sm text-slate-700 leading-relaxed doc-right-align mb-2">
                   {content.desainPembelajaran.pemahamanBermakna}
@@ -261,13 +290,13 @@ export const ModuleDocumentView: React.FC<ModuleDocumentViewProps> = ({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="bg-gradient-to-br from-emerald-50/80 to-teal-50/50 p-5 rounded-2xl border border-emerald-100 shadow-sm">
                 <span className="text-xs font-extrabold text-emerald-900 uppercase tracking-widest block mb-1">
-                  4. Topik Pembelajaran
+                  5. Topik Pembelajaran
                 </span>
                 <p className="text-sm font-bold text-slate-900 mt-1 doc-right-align">{input.materiPokok}</p>
               </div>
               <div className="bg-gradient-to-br from-emerald-50/80 to-teal-50/50 p-5 rounded-2xl border border-emerald-100 shadow-sm">
                 <span className="text-xs font-extrabold text-emerald-900 uppercase tracking-widest block mb-1">
-                  5. Praktik Pedagogik
+                  6. Praktik Pedagogik
                 </span>
                 <p className="text-xs text-slate-900 font-bold mt-1">
                   Pendekatan: Deep Learning & Berdiferensiasi
@@ -281,7 +310,7 @@ export const ModuleDocumentView: React.FC<ModuleDocumentViewProps> = ({
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="bg-slate-50 p-5 rounded-2xl border border-slate-200/80 shadow-sm">
                 <h3 className="font-serif-title font-bold text-xs uppercase tracking-wider mb-1.5 text-emerald-900">
-                  6. Kemitraan Pembelajaran
+                  7. Kemitraan Pembelajaran
                 </h3>
                 <p className="text-xs text-slate-600 leading-relaxed doc-right-align">
                   {content.desainPembelajaran.kemitraanPembelajaran}
@@ -289,7 +318,7 @@ export const ModuleDocumentView: React.FC<ModuleDocumentViewProps> = ({
               </div>
               <div className="bg-slate-50 p-5 rounded-2xl border border-slate-200/80 shadow-sm">
                 <h3 className="font-serif-title font-bold text-xs uppercase tracking-wider mb-1.5 text-emerald-900">
-                  7. Lingkungan Pembelajaran
+                  8. Lingkungan Pembelajaran
                 </h3>
                 <p className="text-xs text-slate-600 leading-relaxed doc-right-align">
                   {content.desainPembelajaran.lingkunganPembelajaran}
@@ -298,7 +327,7 @@ export const ModuleDocumentView: React.FC<ModuleDocumentViewProps> = ({
               <div className="bg-slate-50 p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col justify-between gap-3">
                 <div>
                   <h3 className="font-serif-title font-bold text-xs uppercase tracking-wider mb-1.5 text-emerald-900">
-                    8. Pemanfaatan Digital
+                    9. Pemanfaatan Digital
                   </h3>
                   <p className="text-xs text-slate-600 leading-relaxed doc-right-align">
                     {content.desainPembelajaran.pemanfaatanDigital}
@@ -567,10 +596,10 @@ export const ModuleDocumentView: React.FC<ModuleDocumentViewProps> = ({
             {/* LAMPIRAN 1: ASESMEN DIAGNOSTIK */}
             <div
               id="lampiran-asesmen-diagnostik"
-              className="lampiran-page bg-gradient-to-br from-slate-50 to-teal-50/30 p-6 sm:p-8 rounded-2xl border border-slate-200/80 scroll-mt-28 shadow-sm"
+              className="lampiran-page bg-gradient-to-br from-slate-50 to-teal-50/30 p-6 sm:p-7 rounded-2xl border border-slate-200/80 scroll-mt-28 shadow-sm"
             >
-              <div className="space-y-5">
-                <div className="border-b border-slate-200 pb-3.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="space-y-4">
+                <div className="border-b border-slate-200 pb-3 flex flex-wrap items-center justify-between gap-2">
                   <h3 className="font-serif-title font-bold text-slate-900 text-sm sm:text-base flex items-center gap-2.5">
                     <ClipboardCheck className="w-5 h-5 text-emerald-700" />
                     <span>Lampiran 1. Instrumen Asesmen Diagnostik (Awal Pembelajaran)</span>
@@ -584,11 +613,11 @@ export const ModuleDocumentView: React.FC<ModuleDocumentViewProps> = ({
                   {content.lampiran1Diagnostik.pengantar}
                 </p>
 
-                <div className="bg-white p-5 rounded-xl border border-slate-200 space-y-2.5">
+                <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-2">
                   <h4 className="font-bold text-xs sm:text-sm text-emerald-900">
                     A. Daftar Pertanyaan Diagnostik Non-Kognitif (Kesiapan &amp; Minat Murid)
                   </h4>
-                  <ol className="list-decimal list-outside ml-5 text-xs sm:text-sm text-slate-700 space-y-2 doc-right-align">
+                  <ol className="list-decimal list-outside ml-5 text-xs text-slate-700 space-y-1.5 doc-right-align">
                     {content.lampiran1Diagnostik.instrumenNonKognitif.map((q, i) => (
                       <li key={i} className="doc-right-align">
                         {q}
@@ -597,11 +626,11 @@ export const ModuleDocumentView: React.FC<ModuleDocumentViewProps> = ({
                   </ol>
                 </div>
 
-                <div className="bg-white p-5 rounded-xl border border-slate-200 space-y-2.5">
+                <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-2">
                   <h4 className="font-bold text-xs sm:text-sm text-emerald-900">
                     B. Daftar Pertanyaan Diagnostik Kognitif (Pemetaan Awal Materi)
                   </h4>
-                  <ol className="list-decimal list-outside ml-5 text-xs sm:text-sm text-slate-700 space-y-2 doc-right-align">
+                  <ol className="list-decimal list-outside ml-5 text-xs text-slate-700 space-y-1.5 doc-right-align">
                     {content.lampiran1Diagnostik.instrumenKognitif.map((q, i) => (
                       <li key={i} className="doc-right-align">
                         {q}
@@ -609,10 +638,38 @@ export const ModuleDocumentView: React.FC<ModuleDocumentViewProps> = ({
                     ))}
                   </ol>
                 </div>
+
+                <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-2">
+                  <h4 className="font-bold text-xs text-slate-900">
+                    C. Format Pemetaan Kesiapan Belajar Murid ({input.kelas} · {input.mapel})
+                  </h4>
+                  <table className="w-full table-fixed text-[11px] border border-slate-300">
+                    <thead>
+                      <tr className="bg-slate-100">
+                        <th className="border border-slate-300 p-1.5 w-[34px]">No</th>
+                        <th className="border border-slate-300 p-1.5 w-[26%]">Nama Murid</th>
+                        <th className="border border-slate-300 p-1.5 w-[24%]">Gaya Belajar / Minat</th>
+                        <th className="border border-slate-300 p-1.5 w-[24%]">Pemahaman Awal</th>
+                        <th className="border border-slate-300 p-1.5">Kelompok (A / B / C)</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {[1, 2, 3, 4].map((num) => (
+                        <tr key={num}>
+                          <td className="border border-slate-300 p-2 text-center tabular-nums">{num}</td>
+                          <td className="border border-slate-300 p-2">&nbsp;</td>
+                          <td className="border border-slate-300 p-2">&nbsp;</td>
+                          <td className="border border-slate-300 p-2">&nbsp;</td>
+                          <td className="border border-slate-300 p-2">&nbsp;</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
 
-              <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-4 text-xs sm:text-sm text-slate-800 doc-right-align">
-                <span className="font-bold text-emerald-950">Tindak Lanjut Hasil Pemetaan Guru: </span>
+              <div className="mt-auto bg-emerald-50/70 border border-emerald-200 rounded-xl p-4 text-xs text-slate-800 doc-right-align leading-relaxed">
+                <span className="font-bold text-emerald-950">D. Tindak Lanjut Hasil Pemetaan &amp; Diferensiasi Guru: </span>
                 {content.lampiran1Diagnostik.tindakLanjutPemetaan}
               </div>
             </div>
@@ -620,10 +677,10 @@ export const ModuleDocumentView: React.FC<ModuleDocumentViewProps> = ({
             {/* LAMPIRAN 2: PENILAIAN SIKAP (NON-TES) */}
             <div
               id="lampiran-penilaian-sikap"
-              className="lampiran-page bg-gradient-to-br from-slate-50 to-emerald-50/30 p-6 sm:p-8 rounded-2xl border border-slate-200/80 scroll-mt-28 shadow-sm"
+              className="lampiran-page bg-gradient-to-br from-slate-50 to-emerald-50/30 p-6 sm:p-7 rounded-2xl border border-slate-200/80 scroll-mt-28 shadow-sm"
             >
-              <div className="space-y-5">
-                <div className="border-b border-slate-200 pb-3.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="space-y-4">
+                <div className="border-b border-slate-200 pb-3 flex flex-wrap items-center justify-between gap-2">
                   <h3 className="font-serif-title font-bold text-slate-900 text-sm sm:text-base flex items-center gap-2.5">
                     <UserCheck className="w-5 h-5 text-emerald-700" />
                     <span>Lampiran 2. Penilaian Non-Tes (Observasi Sikap &amp; Karakter)</span>
@@ -638,36 +695,36 @@ export const ModuleDocumentView: React.FC<ModuleDocumentViewProps> = ({
                 </p>
 
                 <div className="overflow-x-auto bg-white rounded-xl border border-slate-200">
-                  <table className="w-full table-fixed text-xs border-collapse">
+                  <table className="w-full table-fixed text-[11px] sm:text-xs border-collapse">
                     <thead>
                       <tr className="bg-emerald-900 text-white">
-                        <th className="p-2.5 w-[15%] border-r border-emerald-800">Aspek Sikap</th>
-                        <th className="p-2.5 w-[21%] border-r border-emerald-800">Indikator</th>
-                        <th className="p-2.5 w-[16%] border-r border-emerald-800">Sangat Baik (4)</th>
-                        <th className="p-2.5 w-[16%] border-r border-emerald-800">Baik (3)</th>
-                        <th className="p-2.5 w-[16%] border-r border-emerald-800">Cukup (2)</th>
-                        <th className="p-2.5 w-[16%]">Bimbingan (1)</th>
+                        <th className="p-2 w-[15%] border-r border-emerald-800">Aspek Sikap</th>
+                        <th className="p-2 w-[21%] border-r border-emerald-800">Indikator</th>
+                        <th className="p-2 w-[16%] border-r border-emerald-800">Sangat Baik (4)</th>
+                        <th className="p-2 w-[16%] border-r border-emerald-800">Baik (3)</th>
+                        <th className="p-2 w-[16%] border-r border-emerald-800">Cukup (2)</th>
+                        <th className="p-2 w-[16%]">Bimbingan (1)</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200">
                       {content.lampiran2PenilaianSikap.aspekSikap.map((row, idx) => (
                         <tr key={idx}>
-                          <td className="p-2.5 font-bold text-slate-900 align-top border-r border-slate-200">
+                          <td className="p-2 font-bold text-slate-900 align-top border-r border-slate-200">
                             {row.aspek}
                           </td>
-                          <td className="p-2.5 align-top border-r border-slate-200 doc-right-align">
+                          <td className="p-2 align-top border-r border-slate-200 doc-right-align">
                             {row.indikator}
                           </td>
-                          <td className="p-2.5 align-top border-r border-slate-200 doc-right-align">
+                          <td className="p-2 align-top border-r border-slate-200 doc-right-align">
                             {row.skor4}
                           </td>
-                          <td className="p-2.5 align-top border-r border-slate-200 doc-right-align">
+                          <td className="p-2 align-top border-r border-slate-200 doc-right-align">
                             {row.skor3}
                           </td>
-                          <td className="p-2.5 align-top border-r border-slate-200 doc-right-align">
+                          <td className="p-2 align-top border-r border-slate-200 doc-right-align">
                             {row.skor2}
                           </td>
-                          <td className="p-2.5 align-top doc-right-align">{row.skor1}</td>
+                          <td className="p-2 align-top doc-right-align">{row.skor1}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -682,23 +739,27 @@ export const ModuleDocumentView: React.FC<ModuleDocumentViewProps> = ({
                   <table className="w-full table-fixed text-[11px] border border-slate-300">
                     <thead>
                       <tr className="bg-slate-100">
-                        <th className="border border-slate-300 p-2 w-[36px]">No</th>
-                        <th className="border border-slate-300 p-2 w-[28%]">Nama Murid</th>
-                        <th className="border border-slate-300 p-2">Aspek 1 (1–4)</th>
-                        <th className="border border-slate-300 p-2">Aspek 2 (1–4)</th>
-                        <th className="border border-slate-300 p-2">Aspek 3 (1–4)</th>
-                        <th className="border border-slate-300 p-2 w-[24%]">Catatan Pembinaan</th>
+                        <th className="border border-slate-300 p-1.5 w-[34px]">No</th>
+                        <th className="border border-slate-300 p-1.5 w-[25%]">Nama Murid</th>
+                        {content.lampiran2PenilaianSikap.aspekSikap.map((_, aIdx) => (
+                          <th key={aIdx} className="border border-slate-300 p-1.5">
+                            Aspek {aIdx + 1}
+                          </th>
+                        ))}
+                        <th className="border border-slate-300 p-1.5 w-[11%]">Nilai</th>
+                        <th className="border border-slate-300 p-1.5 w-[22%]">Catatan Pembinaan</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {[1, 2, 3, 4].map((num) => (
+                      {[1, 2, 3, 4, 5, 6].map((num) => (
                         <tr key={num}>
-                          <td className="border border-slate-300 p-2.5 text-center tabular-nums">{num}</td>
-                          <td className="border border-slate-300 p-2.5">&nbsp;</td>
-                          <td className="border border-slate-300 p-2.5">&nbsp;</td>
-                          <td className="border border-slate-300 p-2.5">&nbsp;</td>
-                          <td className="border border-slate-300 p-2.5">&nbsp;</td>
-                          <td className="border border-slate-300 p-2.5">&nbsp;</td>
+                          <td className="border border-slate-300 p-2 text-center tabular-nums">{num}</td>
+                          <td className="border border-slate-300 p-2">&nbsp;</td>
+                          {content.lampiran2PenilaianSikap.aspekSikap.map((_, aIdx) => (
+                            <td key={aIdx} className="border border-slate-300 p-2">&nbsp;</td>
+                          ))}
+                          <td className="border border-slate-300 p-2">&nbsp;</td>
+                          <td className="border border-slate-300 p-2">&nbsp;</td>
                         </tr>
                       ))}
                     </tbody>
@@ -706,8 +767,8 @@ export const ModuleDocumentView: React.FC<ModuleDocumentViewProps> = ({
                 </div>
               </div>
 
-              <div className="bg-white border border-slate-200 rounded-xl p-4 text-xs text-slate-700 doc-right-align">
-                <span className="font-bold text-slate-900">Keterangan Jurnal Guru: </span>
+              <div className="mt-auto bg-white border border-slate-200 rounded-xl p-4 text-xs text-slate-700 doc-right-align leading-relaxed">
+                <span className="font-bold text-slate-900">Keterangan Jurnal Guru &amp; Predikat Sikap: </span>
                 {content.lampiran2PenilaianSikap.jurnalObservasiKeterangan}
               </div>
             </div>
@@ -715,10 +776,10 @@ export const ModuleDocumentView: React.FC<ModuleDocumentViewProps> = ({
             {/* LAMPIRAN 3: ASESMEN FORMATIF & PRAKTIK */}
             <div
               id="lampiran-asesmen-formatif"
-              className="lampiran-page bg-gradient-to-br from-slate-50 to-teal-50/30 p-6 sm:p-8 rounded-2xl border border-slate-200/80 scroll-mt-28 shadow-sm"
+              className="lampiran-page bg-gradient-to-br from-slate-50 to-teal-50/30 p-6 sm:p-7 rounded-2xl border border-slate-200/80 scroll-mt-28 shadow-sm"
             >
-              <div className="space-y-5">
-                <div className="border-b border-slate-200 pb-3.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="space-y-4">
+                <div className="border-b border-slate-200 pb-3 flex flex-wrap items-center justify-between gap-2">
                   <h3 className="font-serif-title font-bold text-slate-900 text-sm sm:text-base flex items-center gap-2.5">
                     <ClipboardList className="w-5 h-5 text-emerald-700" />
                     <span>{subjectProfile.lampiran3Heading}</span>
@@ -733,32 +794,32 @@ export const ModuleDocumentView: React.FC<ModuleDocumentViewProps> = ({
                 </p>
 
                 <div className="overflow-x-auto bg-white rounded-xl border border-slate-200">
-                  <table className="w-full table-fixed text-xs border-collapse">
+                  <table className="w-full table-fixed text-[11px] sm:text-xs border-collapse">
                     <thead>
                       <tr className="bg-teal-900 text-white">
-                        <th className="p-2.5 w-[20%] border-r border-teal-800">Kriteria Penilaian</th>
-                        <th className="p-2.5 w-[20%] border-r border-teal-800">Sangat Baik (4)</th>
-                        <th className="p-2.5 w-[20%] border-r border-teal-800">Baik (3)</th>
-                        <th className="p-2.5 w-[20%] border-r border-teal-800">Cukup (2)</th>
-                        <th className="p-2.5 w-[20%]">Perlu Bimbingan (1)</th>
+                        <th className="p-2 w-[20%] border-r border-teal-800">Kriteria Penilaian</th>
+                        <th className="p-2 w-[20%] border-r border-teal-800">Sangat Baik (4)</th>
+                        <th className="p-2 w-[20%] border-r border-teal-800">Baik (3)</th>
+                        <th className="p-2 w-[20%] border-r border-teal-800">Cukup (2)</th>
+                        <th className="p-2 w-[20%]">Perlu Bimbingan (1)</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200">
                       {content.lampiran3AsesmenFormatif.rubrikPraktik.map((row, idx) => (
                         <tr key={idx}>
-                          <td className="p-2.5 font-bold text-slate-900 align-top border-r border-slate-200">
+                          <td className="p-2 font-bold text-slate-900 align-top border-r border-slate-200">
                             {row.kriteria}
                           </td>
-                          <td className="p-2.5 align-top border-r border-slate-200 doc-right-align">
+                          <td className="p-2 align-top border-r border-slate-200 doc-right-align">
                             {row.sangatBaik}
                           </td>
-                          <td className="p-2.5 align-top border-r border-slate-200 doc-right-align">
+                          <td className="p-2 align-top border-r border-slate-200 doc-right-align">
                             {row.baik}
                           </td>
-                          <td className="p-2.5 align-top border-r border-slate-200 doc-right-align">
+                          <td className="p-2 align-top border-r border-slate-200 doc-right-align">
                             {row.cukup}
                           </td>
-                          <td className="p-2.5 align-top doc-right-align">{row.perluBimbingan}</td>
+                          <td className="p-2 align-top doc-right-align">{row.perluBimbingan}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -767,28 +828,32 @@ export const ModuleDocumentView: React.FC<ModuleDocumentViewProps> = ({
 
                 <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-2">
                   <h4 className="font-bold text-xs text-slate-900">
-                    {subjectProfile.lampiran3ChecklistTitle}
+                    {subjectProfile.lampiran3ChecklistTitle} ({input.kelas} · Semester {input.semester})
                   </h4>
                   <table className="w-full table-fixed text-[11px] border border-slate-300">
                     <thead>
                       <tr className="bg-slate-100">
-                        <th className="border border-slate-300 p-2 w-[36px]">No</th>
-                        <th className="border border-slate-300 p-2 w-[30%]">Nama Murid</th>
-                        <th className="border border-slate-300 p-2">Kriteria 1</th>
-                        <th className="border border-slate-300 p-2">Kriteria 2</th>
-                        <th className="border border-slate-300 p-2">Kriteria 3</th>
-                        <th className="border border-slate-300 p-2">Nilai Akhir</th>
+                        <th className="border border-slate-300 p-1.5 w-[34px]">No</th>
+                        <th className="border border-slate-300 p-1.5 w-[26%]">Nama Murid</th>
+                        {content.lampiran3AsesmenFormatif.rubrikPraktik.map((_, kIdx) => (
+                          <th key={kIdx} className="border border-slate-300 p-1.5">
+                            Kriteria {kIdx + 1}
+                          </th>
+                        ))}
+                        <th className="border border-slate-300 p-1.5 w-[13%]">Nilai Akhir</th>
+                        <th className="border border-slate-300 p-1.5 w-[15%]">Ket. Tuntas</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {[1, 2, 3, 4].map((num) => (
+                      {[1, 2, 3, 4, 5, 6].map((num) => (
                         <tr key={num}>
-                          <td className="border border-slate-300 p-2.5 text-center tabular-nums">{num}</td>
-                          <td className="border border-slate-300 p-2.5">&nbsp;</td>
-                          <td className="border border-slate-300 p-2.5">&nbsp;</td>
-                          <td className="border border-slate-300 p-2.5">&nbsp;</td>
-                          <td className="border border-slate-300 p-2.5">&nbsp;</td>
-                          <td className="border border-slate-300 p-2.5">&nbsp;</td>
+                          <td className="border border-slate-300 p-2 text-center tabular-nums">{num}</td>
+                          <td className="border border-slate-300 p-2">&nbsp;</td>
+                          {content.lampiran3AsesmenFormatif.rubrikPraktik.map((_, kIdx) => (
+                            <td key={kIdx} className="border border-slate-300 p-2">&nbsp;</td>
+                          ))}
+                          <td className="border border-slate-300 p-2">&nbsp;</td>
+                          <td className="border border-slate-300 p-2">&nbsp;</td>
                         </tr>
                       ))}
                     </tbody>
@@ -796,8 +861,8 @@ export const ModuleDocumentView: React.FC<ModuleDocumentViewProps> = ({
                 </div>
               </div>
 
-              <div className="bg-teal-50/80 border border-teal-200 rounded-xl p-4 text-xs sm:text-sm text-teal-950 doc-right-align">
-                <span className="font-bold">Panduan Penskoran Formatif: </span>
+              <div className="mt-auto bg-teal-50/80 border border-teal-200 rounded-xl p-4 text-xs text-teal-950 doc-right-align leading-relaxed">
+                <span className="font-bold">Panduan Penskoran Formatif &amp; Umpan Balik: </span>
                 {content.lampiran3AsesmenFormatif.panduanPenilaianHarian}
               </div>
             </div>
@@ -805,10 +870,10 @@ export const ModuleDocumentView: React.FC<ModuleDocumentViewProps> = ({
             {/* LAMPIRAN 4: ASESMEN SUMATIF */}
             <div
               id="lampiran-asesmen-sumatif"
-              className="lampiran-page bg-gradient-to-br from-slate-50 to-emerald-50/30 p-6 sm:p-8 rounded-2xl border border-slate-200/80 scroll-mt-28 shadow-sm"
+              className="lampiran-page bg-gradient-to-br from-slate-50 to-emerald-50/30 p-6 sm:p-7 rounded-2xl border border-slate-200/80 scroll-mt-28 shadow-sm"
             >
-              <div className="space-y-4">
-                <div className="border-b border-slate-200 pb-3.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="space-y-3.5">
+                <div className="border-b border-slate-200 pb-3 flex flex-wrap items-center justify-between gap-2">
                   <h3 className="font-serif-title font-bold text-slate-900 text-sm sm:text-base flex items-center gap-2.5">
                     <Award className="w-5 h-5 text-emerald-700" />
                     <span>Lampiran 4. Asesmen Sumatif (Kisi-Kisi, Soal &amp; Penskoran)</span>
@@ -850,7 +915,7 @@ export const ModuleDocumentView: React.FC<ModuleDocumentViewProps> = ({
                 </div>
 
                 <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-2 text-xs">
-                  <h4 className="font-bold text-slate-900">Soal Pilihan Ganda &amp; Kunci Jawaban</h4>
+                  <h4 className="font-bold text-slate-900">A. Soal Pilihan Ganda &amp; Kunci Jawaban</h4>
                   {content.lampiran4AsesmenSumatif.soalPilihanGanda.map((q) => (
                     <div key={q.nomor} className="doc-right-align">
                       <p className="font-semibold text-slate-900">
@@ -862,7 +927,7 @@ export const ModuleDocumentView: React.FC<ModuleDocumentViewProps> = ({
                       </p>
                     </div>
                   ))}
-                  <h4 className="font-bold text-slate-900 pt-2">Soal Uraian HOTS &amp; Pedoman Jawaban</h4>
+                  <h4 className="font-bold text-slate-900 pt-2">B. Soal Uraian HOTS &amp; Pedoman Jawaban</h4>
                   {content.lampiran4AsesmenSumatif.soalUraian.map((u) => (
                     <div key={u.nomor} className="doc-right-align">
                       <p className="font-semibold text-slate-900">
@@ -874,8 +939,8 @@ export const ModuleDocumentView: React.FC<ModuleDocumentViewProps> = ({
                 </div>
               </div>
 
-              <div className="bg-amber-50 border border-amber-200 rounded-xl p-3.5 text-xs text-amber-950 doc-right-align">
-                <span className="font-bold">Rumus Pengolahan Nilai Akhir: </span>
+              <div className="mt-auto bg-amber-50 border border-amber-200 rounded-xl p-3.5 text-xs text-amber-950 doc-right-align leading-relaxed">
+                <span className="font-bold">Rumus Pengolahan Nilai Akhir &amp; KKTP: </span>
                 {content.lampiran4AsesmenSumatif.rumusNilaiAkhir}
               </div>
             </div>
@@ -883,10 +948,10 @@ export const ModuleDocumentView: React.FC<ModuleDocumentViewProps> = ({
             {/* LAMPIRAN 5: REFLEKSI DAN UMPAN BALIK */}
             <div
               id="lampiran-refleksi"
-              className="lampiran-page bg-gradient-to-br from-slate-50 to-emerald-50/30 p-6 sm:p-8 rounded-2xl border border-slate-200/80 scroll-mt-28 shadow-sm"
+              className="lampiran-page bg-gradient-to-br from-slate-50 to-emerald-50/30 p-6 sm:p-7 rounded-2xl border border-slate-200/80 scroll-mt-28 shadow-sm"
             >
-              <div className="space-y-5">
-                <div className="border-b border-slate-200 pb-3.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="space-y-4">
+                <div className="border-b border-slate-200 pb-3 flex flex-wrap items-center justify-between gap-2">
                   <h3 className="font-serif-title font-bold text-slate-900 text-sm sm:text-base flex items-center gap-2.5">
                     <MessageSquare className="w-5 h-5 text-emerald-700" />
                     <span>Lampiran 5. Lembar Refleksi dan Umpan Balik Peserta Didik</span>
@@ -900,25 +965,25 @@ export const ModuleDocumentView: React.FC<ModuleDocumentViewProps> = ({
                   {content.lampiran5Refleksi.pengantar}
                 </p>
 
-                <div className="bg-white p-5 rounded-xl border border-slate-200 space-y-2.5">
+                <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-2">
                   <h4 className="font-bold text-xs sm:text-sm text-emerald-900">
                     A. Pertanyaan Refleksi Murid (Diisi Setelah Pembelajaran)
                   </h4>
-                  <ol className="list-decimal list-outside ml-5 text-xs sm:text-sm text-slate-700 space-y-2 doc-right-align">
+                  <ol className="list-decimal list-outside ml-5 text-xs text-slate-700 space-y-2 doc-right-align">
                     {content.lampiran5Refleksi.refleksiPesertaDidik.map((r, i) => (
                       <li key={i} className="doc-right-align">
                         {r}
-                        <div className="mt-1 border-b border-dashed border-slate-300 h-5" />
+                        <div className="mt-1 border-b border-dashed border-slate-300 h-4" />
                       </li>
                     ))}
                   </ol>
                 </div>
 
-                <div className="bg-white p-5 rounded-xl border border-slate-200 space-y-2.5">
+                <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-2">
                   <h4 className="font-bold text-xs sm:text-sm text-emerald-900">
-                    B. Refleksi Guru Pengampu
+                    B. Refleksi Guru Pengampu (Evaluasi Pelaksanaan Pembelajaran)
                   </h4>
-                  <ol className="list-decimal list-outside ml-5 text-xs sm:text-sm text-slate-700 space-y-1.5 doc-right-align">
+                  <ol className="list-decimal list-outside ml-5 text-xs text-slate-700 space-y-1.5 doc-right-align">
                     {content.lampiran5Refleksi.refleksiPendidik.map((r, i) => (
                       <li key={i} className="doc-right-align">
                         {r}
@@ -926,29 +991,49 @@ export const ModuleDocumentView: React.FC<ModuleDocumentViewProps> = ({
                     ))}
                   </ol>
                 </div>
+
+                <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-2">
+                  <h4 className="font-bold text-xs text-slate-900">
+                    C. Lembar Umpan Balik Antarteman (Peer Feedback Kelompok)
+                  </h4>
+                  <table className="w-full table-fixed text-[11px] border border-slate-300">
+                    <thead>
+                      <tr className="bg-slate-100">
+                        <th className="border border-slate-300 p-1.5 w-[32px]">No</th>
+                        <th className="border border-slate-300 p-1.5">Pernyataan Sikap &amp; Kerja Sama Teman</th>
+                        <th className="border border-slate-300 p-1.5 w-[10%] text-center">Ya</th>
+                        <th className="border border-slate-300 p-1.5 w-[12%] text-center">Cukup</th>
+                        <th className="border border-slate-300 p-1.5 w-[17%] text-center">Perlu Dibina</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {content.lampiran5Refleksi.lembarUmpanBalikTeman.map((u, i) => (
+                        <tr key={i}>
+                          <td className="border border-slate-300 p-1.5 text-center tabular-nums">{i + 1}</td>
+                          <td className="border border-slate-300 p-1.5 doc-right-align">{u}</td>
+                          <td className="border border-slate-300 p-1.5 text-center">[ &nbsp; ]</td>
+                          <td className="border border-slate-300 p-1.5 text-center">[ &nbsp; ]</td>
+                          <td className="border border-slate-300 p-1.5 text-center">[ &nbsp; ]</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
 
-              <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-1.5">
-                <h4 className="font-bold text-xs text-slate-900">
-                  C. Lembar Umpan Balik Antarteman (Peer Feedback)
-                </h4>
-                <ol className="list-decimal list-outside ml-5 text-xs text-slate-700 space-y-1 doc-right-align">
-                  {content.lampiran5Refleksi.lembarUmpanBalikTeman.map((u, i) => (
-                    <li key={i} className="doc-right-align">
-                      {u} [Ya / Perlu Ditingkatkan]
-                    </li>
-                  ))}
-                </ol>
+              <div className="mt-auto bg-purple-50/70 border border-purple-200 rounded-xl p-3.5 text-xs text-purple-950 doc-right-align">
+                <span className="font-bold">Catatan Rencana Perbaikan Guru: </span>
+                Guru merangkum temuan refleksi murid dan pengamatan diri sebagai dasar penyesuaian metode, media, serta pengelompokan belajar pada pertemuan {input.mapel} berikutnya.
               </div>
             </div>
 
             {/* LAMPIRAN 6: MATERI PEMBELAJARAN LENGKAP */}
             <div
               id="lampiran-materi"
-              className="lampiran-page bg-gradient-to-br from-slate-50 to-teal-50/30 p-6 sm:p-8 rounded-2xl border border-slate-200/80 scroll-mt-28 shadow-sm"
+              className="lampiran-page bg-gradient-to-br from-slate-50 to-teal-50/30 p-6 sm:p-7 rounded-2xl border border-slate-200/80 scroll-mt-28 shadow-sm"
             >
-              <div className="space-y-4">
-                <div className="border-b border-slate-200 pb-3.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="space-y-3.5">
+                <div className="border-b border-slate-200 pb-3 flex flex-wrap items-center justify-between gap-2">
                   <h3 className="font-serif-title font-bold text-slate-900 text-sm sm:text-base flex items-center gap-2.5">
                     <BookOpen className="w-5 h-5 text-emerald-700" />
                     <span>{subjectProfile.lampiran6Heading}</span>
@@ -962,67 +1047,72 @@ export const ModuleDocumentView: React.FC<ModuleDocumentViewProps> = ({
                   {content.lampiran6MateriLengkap.judulMateri}
                 </h4>
 
-                <div className="bg-white border-2 border-emerald-700 rounded-2xl p-4 space-y-2 shadow-sm">
+                <div className="bg-white border-2 border-emerald-700 rounded-2xl p-3.5 space-y-1.5 shadow-sm">
                   <p className="text-xs font-bold text-emerald-900">
                     {subjectProfile.lampiran6DalilBoxLabel} ({content.lampiran6MateriLengkap.dalilNaqli.sumber})
                   </p>
-                  <p className="font-arabic text-2xl text-right text-slate-900">
+                  <p className="font-arabic text-xl sm:text-2xl text-right text-slate-900">
                     {content.lampiran6MateriLengkap.dalilNaqli.teksArab}
                   </p>
                   <p className="text-xs italic text-slate-600 doc-right-align">
                     {content.lampiran6MateriLengkap.dalilNaqli.transliterasi}
                   </p>
-                  <p className="text-xs sm:text-sm text-slate-800 doc-right-align">
+                  <p className="text-xs text-slate-800 doc-right-align">
                     <span className="font-bold">Artinya: </span>&ldquo;
                     {content.lampiran6MateriLengkap.dalilNaqli.terjemahan}&rdquo;
                   </p>
                 </div>
 
-                <div className="space-y-2.5 text-xs sm:text-sm text-slate-700 leading-relaxed">
-                  <h4 className="font-bold text-emerald-900">A. Uraian Materi Pokok</h4>
+                <div className="space-y-2 text-xs text-slate-700 leading-relaxed">
+                  <h4 className="font-bold text-emerald-900 text-xs sm:text-sm">A. Uraian Materi Pokok</h4>
                   {content.lampiran6MateriLengkap.uraianMendalam.map((para, idx) => (
                     <p key={idx} className="doc-right-align">
                       {para}
                     </p>
                   ))}
                 </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 pt-1">
+                  <div className="bg-white p-3.5 rounded-xl border border-slate-200 space-y-1.5">
+                    <h4 className="font-bold text-xs text-emerald-900">
+                      {subjectProfile.lampiran6KonsepHeading}
+                    </h4>
+                    <ol className="list-decimal list-outside ml-4 text-[11px] sm:text-xs text-slate-700 space-y-1 doc-right-align">
+                      {content.lampiran6MateriLengkap.tajwidAtauKonsepKunci.map((t, i) => (
+                        <li key={i} className="doc-right-align">
+                          {t}
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                  <div className="bg-white p-3.5 rounded-xl border border-slate-200 space-y-1.5">
+                    <h4 className="font-bold text-xs text-emerald-900">
+                      {subjectProfile.lampiran6ImplementasiHeading}
+                    </h4>
+                    <ol className="list-decimal list-outside ml-4 text-[11px] sm:text-xs text-slate-700 space-y-1 doc-right-align">
+                      {content.lampiran6MateriLengkap.implementasiKehidupan.map((imp, i) => (
+                        <li key={i} className="doc-right-align">
+                          {imp}
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
-                <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-1.5">
-                  <h4 className="font-bold text-xs text-emerald-900">
-                    {subjectProfile.lampiran6KonsepHeading}
-                  </h4>
-                  <ol className="list-decimal list-outside ml-4 text-xs text-slate-700 space-y-1 doc-right-align">
-                    {content.lampiran6MateriLengkap.tajwidAtauKonsepKunci.map((t, i) => (
-                      <li key={i} className="doc-right-align">
-                        {t}
-                      </li>
-                    ))}
-                  </ol>
-                </div>
-                <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-1.5">
-                  <h4 className="font-bold text-xs text-emerald-900">
-                    {subjectProfile.lampiran6ImplementasiHeading}
-                  </h4>
-                  <ol className="list-decimal list-outside ml-4 text-xs text-slate-700 space-y-1 doc-right-align">
-                    {content.lampiran6MateriLengkap.implementasiKehidupan.map((imp, i) => (
-                      <li key={i} className="doc-right-align">
-                        {imp}
-                      </li>
-                    ))}
-                  </ol>
-                </div>
+              <div className="mt-auto bg-emerald-50/70 border border-emerald-200 rounded-xl p-3 text-xs text-emerald-950 doc-right-align">
+                <span className="font-bold">Intisari Pembelajaran: </span>
+                Penguasaan materi &ldquo;{input.materiPokok}&rdquo; ({input.mapel}) tidak berhenti pada hafalan di kelas, melainkan diamalkan secara konsisten dalam ibadah, adab berbicara, dan kepedulian antarsesama.
               </div>
             </div>
 
             {/* LAMPIRAN 7: MEDIA PEMBELAJARAN DIGITAL */}
             <div
               id="lampiran-media"
-              className="lampiran-page bg-gradient-to-br from-slate-50 to-emerald-50/30 p-6 sm:p-8 rounded-2xl border border-slate-200/80 scroll-mt-28 shadow-sm"
+              className="lampiran-page bg-gradient-to-br from-slate-50 to-emerald-50/30 p-6 sm:p-7 rounded-2xl border border-slate-200/80 scroll-mt-28 shadow-sm"
             >
-              <div className="space-y-5">
-                <div className="border-b border-slate-200 pb-3.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="space-y-4">
+                <div className="border-b border-slate-200 pb-3 flex flex-wrap items-center justify-between gap-2">
                   <h3 className="font-serif-title font-bold text-slate-900 text-sm sm:text-base flex items-center gap-2.5">
                     <Laptop className="w-5 h-5 text-emerald-700" />
                     <span>Lampiran 7. Media Pembelajaran Digital &amp; Tautan Relevan</span>
@@ -1074,25 +1164,59 @@ export const ModuleDocumentView: React.FC<ModuleDocumentViewProps> = ({
                     </tbody>
                   </table>
                 </div>
+
+                <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-2 text-xs">
+                  <h4 className="font-bold text-emerald-900">
+                    B. Skenario Langkah Penggunaan Media Dalam Kelas (Alur TPACK)
+                  </h4>
+                  <ol className="list-decimal list-outside ml-5 space-y-1.5 text-slate-700 doc-right-align">
+                    <li className="doc-right-align">
+                      <span className="font-semibold text-slate-900">Tahap Pendahuluan &amp; Apersepsi: </span>
+                      Guru menayangkan slide/audio pengantar terkait &ldquo;{input.materiPokok}&rdquo; selama 5–7 menit untuk memusatkan perhatian murid, membangun rasa ingin tahu, dan mencontohkan pelafalan awal yang benar.
+                    </li>
+                    <li className="doc-right-align">
+                      <span className="font-semibold text-slate-900">Tahap Inti Eksplorasi &amp; Interaktif: </span>
+                      Murid secara berkelompok menggunakan kartu flash digital/cetak dan rujukan teks resmi {input.mapel} untuk membedah konsep kunci, melatih bacaan berharakat, serta mengerjakan simulasi kasus di kelas.
+                    </li>
+                    <li className="doc-right-align">
+                      <span className="font-semibold text-slate-900">Tahap Penutup &amp; Evaluasi Gamifikasi: </span>
+                      Guru memandu kuis interaktif singkat melalui media pembelajaran terintegrasi guna mengecek ketercapaian materi secara menyenangkan sebelum penugasan pembiasaan di rumah.
+                    </li>
+                  </ol>
+                </div>
               </div>
 
-              <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-2 doc-right-align text-xs sm:text-sm">
+              <div className="mt-auto bg-white border border-slate-200 rounded-xl p-4 space-y-2 doc-right-align text-xs">
                 <h4 className="font-bold text-slate-900">
-                  Panduan Pemanfaatan Teknologi Secara Aman &amp; Mendidik
+                  C. Panduan Pemanfaatan Teknologi Secara Aman, Mendidik &amp; Cadangan Luring
                 </h4>
                 <p className="text-slate-700 leading-relaxed">
                   {content.lampiran7MediaDigital.panduanPemanfaatanAman}
                 </p>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 text-[11px] text-slate-600">
+                  <div className="bg-slate-50 border border-slate-200 rounded-lg p-2">
+                    <span className="font-bold text-slate-800 block">Pendampingan Aktif:</span>
+                    Semua tautan dan tayangan diputar di bawah kendali guru tanpa iklan bebas.
+                  </div>
+                  <div className="bg-slate-50 border border-slate-200 rounded-lg p-2">
+                    <span className="font-bold text-slate-800 block">Keseimbangan Layar:</span>
+                    Maksimal 20–30% durasi JP; selebihnya diskusi lisan, praktik langsung, dan menulis manual.
+                  </div>
+                  <div className="bg-slate-50 border border-slate-200 rounded-lg p-2">
+                    <span className="font-bold text-slate-800 block">Rencana Cadangan Luring:</span>
+                    Tersedia kartu kata/konsep cetak dan LKPD fisik bila listrik atau internet terkendala.
+                  </div>
+                </div>
               </div>
             </div>
 
             {/* LAMPIRAN 8: LKPD TERSTRUKTUR */}
             <div
               id="lampiran-lkpd-cetak"
-              className="lampiran-page bg-gradient-to-br from-slate-50 to-amber-50/30 p-6 sm:p-8 rounded-2xl border border-slate-200/80 scroll-mt-28 shadow-sm"
+              className="lampiran-page bg-gradient-to-br from-slate-50 to-amber-50/30 p-6 sm:p-7 rounded-2xl border border-slate-200/80 scroll-mt-28 shadow-sm"
             >
-              <div className="space-y-4">
-                <div className="border-b border-slate-200 pb-3.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="space-y-3.5">
+                <div className="border-b border-slate-200 pb-3 flex flex-wrap items-center justify-between gap-2">
                   <h3 className="font-serif-title font-bold text-slate-900 text-sm sm:text-base flex items-center gap-2.5">
                     <FileText className="w-5 h-5 text-amber-700" />
                     <span>Lampiran 8. Lembar Kerja Peserta Didik (LKPD) Terstruktur &amp; Rubrik</span>
@@ -1113,7 +1237,7 @@ export const ModuleDocumentView: React.FC<ModuleDocumentViewProps> = ({
                   <tbody>
                     <tr className="border-b border-slate-300">
                       <td className="p-2 font-bold w-[130px] bg-slate-50 border-r border-slate-300 align-top">
-                        Nama Murid
+                        Nama / Kelompok
                       </td>
                       <td className="p-2 border-r border-slate-300 align-top">
                         ............................................
@@ -1128,7 +1252,7 @@ export const ModuleDocumentView: React.FC<ModuleDocumentViewProps> = ({
                   </tbody>
                 </table>
 
-                <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-1.5 text-xs">
+                <div className="bg-white p-3.5 rounded-xl border border-slate-200 space-y-1 text-xs">
                   <p className="font-bold text-slate-900">Petunjuk Pengerjaan:</p>
                   <ol className="list-decimal list-outside ml-5 space-y-0.5 doc-right-align">
                     {content.lampiran8Lkpd.petunjukBelajar.map((pt, i) => (
@@ -1141,7 +1265,7 @@ export const ModuleDocumentView: React.FC<ModuleDocumentViewProps> = ({
 
                 <div className="space-y-3">
                   {content.lampiran8Lkpd.tugasPerPertemuan.map((t) => (
-                    <div key={t.nomor} className="bg-white p-4 rounded-xl border border-slate-200 space-y-2 text-xs">
+                    <div key={t.nomor} className="bg-white p-3.5 rounded-xl border border-slate-200 space-y-1.5 text-xs">
                       <p className="font-bold text-amber-950">
                         Aktivitas {t.nomor}: {t.judulAktivitas}
                       </p>
@@ -1153,27 +1277,59 @@ export const ModuleDocumentView: React.FC<ModuleDocumentViewProps> = ({
                           </li>
                         ))}
                       </ol>
-                      <div className="border border-dashed border-slate-300 rounded-lg min-h-[42px] p-2 text-[11px] text-slate-500">
-                        {t.catatanJawaban}
+                      <div
+                        className={`border border-dashed border-slate-300 rounded-lg p-2.5 text-[11px] text-slate-500 ${
+                          content.lampiran8Lkpd.tugasPerPertemuan.length === 1 ? 'min-h-[120px]' : 'min-h-[42px]'
+                        }`}
+                      >
+                        <p>{t.catatanJawaban}</p>
+                        {content.lampiran8Lkpd.tugasPerPertemuan.length === 1 && (
+                          <div className="mt-3 space-y-4">
+                            <div className="border-b border-dotted border-slate-300" />
+                            <div className="border-b border-dotted border-slate-300" />
+                            <div className="border-b border-dotted border-slate-300" />
+                            <div className="border-b border-dotted border-slate-300" />
+                          </div>
+                        )}
                       </div>
                     </div>
                   ))}
                 </div>
               </div>
 
-              <div className="bg-amber-50 border border-amber-200 rounded-xl p-3.5 text-xs text-amber-950 doc-right-align">
-                <span className="font-bold">Rubrik Penilaian LKPD: </span>
-                {content.lampiran8Lkpd.rubrikPenilaianLkpd}
+              <div className="mt-auto space-y-2">
+                <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-950 doc-right-align">
+                  <span className="font-bold">Rubrik Penilaian LKPD: </span>
+                  {content.lampiran8Lkpd.rubrikPenilaianLkpd}
+                </div>
+                <table className="w-full table-fixed bg-white border border-slate-300 text-[11px]">
+                  <thead>
+                    <tr className="bg-slate-100">
+                      <th className="border border-slate-300 p-1.5">Skor Ketepatan Isi (40%)</th>
+                      <th className="border border-slate-300 p-1.5">Skor Kerapian Karya (30%)</th>
+                      <th className="border border-slate-300 p-1.5">Skor Kolaborasi (30%)</th>
+                      <th className="border border-slate-300 p-1.5">Nilai Akhir &amp; Paraf Guru</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td className="border border-slate-300 p-2.5 text-center">&nbsp;</td>
+                      <td className="border border-slate-300 p-2.5 text-center">&nbsp;</td>
+                      <td className="border border-slate-300 p-2.5 text-center">&nbsp;</td>
+                      <td className="border border-slate-300 p-2.5 text-center">&nbsp;</td>
+                    </tr>
+                  </tbody>
+                </table>
               </div>
             </div>
 
             {/* LAMPIRAN 9: PENGAYAAN & REMEDIAL */}
             <div
               id="lampiran-pengayaan"
-              className="lampiran-page bg-gradient-to-br from-slate-50 to-teal-50/30 p-6 sm:p-8 rounded-2xl border border-slate-200/80 scroll-mt-28 shadow-sm"
+              className="lampiran-page bg-gradient-to-br from-slate-50 to-teal-50/30 p-6 sm:p-7 rounded-2xl border border-slate-200/80 scroll-mt-28 shadow-sm"
             >
-              <div className="space-y-4">
-                <div className="border-b border-slate-200 pb-3.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="space-y-3.5">
+                <div className="border-b border-slate-200 pb-3 flex flex-wrap items-center justify-between gap-2">
                   <h3 className="font-serif-title font-bold text-slate-900 text-sm sm:text-base flex items-center gap-2.5">
                     <ArrowUpRight className="w-5 h-5 text-emerald-700" />
                     <span>Lampiran 9. Program Pengayaan dan Remedial Berkelanjutan</span>
@@ -1187,7 +1343,7 @@ export const ModuleDocumentView: React.FC<ModuleDocumentViewProps> = ({
                   {content.lampiran9PengayaanRemedial.pengantar}
                 </p>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 text-xs">
                   <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-2">
                     <h4 className="font-bold text-emerald-900 border-b border-slate-100 pb-1.5">
                       A. Program Pengayaan
@@ -1236,34 +1392,39 @@ export const ModuleDocumentView: React.FC<ModuleDocumentViewProps> = ({
                     </p>
                   </div>
                 </div>
-              </div>
 
-              <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-2">
-                <h4 className="font-bold text-xs text-slate-900">
-                  C. Format Rekapitulasi Layanan Pengayaan &amp; Remedial
-                </h4>
-                <table className="w-full table-fixed text-[11px] border border-slate-300">
-                  <thead>
-                    <tr className="bg-slate-100">
-                      {content.lampiran9PengayaanRemedial.kolomRekap.map((col, idx) => (
-                        <th key={idx} className="border border-slate-300 p-2 text-left">
-                          {col}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {[1, 2, 3].map((r) => (
-                      <tr key={r}>
-                        {content.lampiran9PengayaanRemedial.kolomRekap.map((_, c) => (
-                          <td key={c} className="border border-slate-300 p-2.5">
-                            &nbsp;
-                          </td>
+                <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-2">
+                  <h4 className="font-bold text-xs text-slate-900">
+                    C. Format Rekapitulasi Layanan Pengayaan &amp; Remedial ({input.kelas} · {input.mapel})
+                  </h4>
+                  <table className="w-full table-fixed text-[11px] border border-slate-300">
+                    <thead>
+                      <tr className="bg-slate-100">
+                        {content.lampiran9PengayaanRemedial.kolomRekap.map((col, idx) => (
+                          <th key={idx} className="border border-slate-300 p-1.5 text-left">
+                            {col}
+                          </th>
                         ))}
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {[1, 2, 3, 4, 5, 6].map((r) => (
+                        <tr key={r}>
+                          {content.lampiran9PengayaanRemedial.kolomRekap.map((_, c) => (
+                            <td key={c} className="border border-slate-300 p-2 text-center">
+                              {c === 0 ? r : '\u00A0'}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div className="mt-auto bg-teal-50/80 border border-teal-200 rounded-xl p-3.5 text-xs text-teal-950 doc-right-align leading-relaxed">
+                <span className="font-bold">D. Prosedur Ketuntasan &amp; Koordinasi Wali Murid: </span>
+                Murid dengan capaian &lt; 75 mengikuti bimbingan remedial terfokus hingga mencapai KKTP (≥ 75); murid pada rentang 75–79 memperoleh penguatan latihan mandiri; murid ≥ 80 diberikan tantangan pengayaan. Perkembangan hasil tindak lanjut dikomunikasikan berkala kepada orang tua melalui buku penghubung.
               </div>
             </div>
           </div>

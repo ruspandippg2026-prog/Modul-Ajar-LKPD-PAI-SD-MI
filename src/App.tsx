@@ -51,6 +51,12 @@ import {
   buildSubjectAwareModuleTemplate,
   createDefaultModuleInput,
   getSubjectProfile,
+  getSuggestedAlurTujuanPembelajaran,
+  getSuggestedAtpList,
+  getSuggestedCapaianPembelajaran,
+  getSuggestedTujuanPembelajaran,
+  getSuggestedTujuanPembelajaranList,
+  parseModuleLines,
 } from './data/paiCurriculum';
 import type {
   ActiveMode,
@@ -115,6 +121,9 @@ export default function App() {
     semester: formInput.semester,
     pertemuanCount: formInput.pertemuanCount,
     materiPokok: formInput.materiPokok,
+    capaianPembelajaran: formInput.capaianPembelajaran,
+    tujuanPembelajaran: formInput.tujuanPembelajaran,
+    alurTujuanPembelajaran: formInput.alurTujuanPembelajaran || '',
   });
 
   useEffect(() => {
@@ -405,7 +414,7 @@ export default function App() {
     }, 60);
   };
 
-  const hasCurriculumIdentityChanged =
+  const didCoreTopicOrStructureChange =
     isNewModuleDraft ||
     formInput.jenjang !== appliedCurriculumRef.current.jenjang ||
     formInput.mapel !== appliedCurriculumRef.current.mapel ||
@@ -414,11 +423,39 @@ export default function App() {
     formInput.pertemuanCount !== appliedCurriculumRef.current.pertemuanCount ||
     formInput.materiPokok.trim() !== appliedCurriculumRef.current.materiPokok.trim();
 
+  const didDesignFieldsChange =
+    formInput.capaianPembelajaran.trim() !== appliedCurriculumRef.current.capaianPembelajaran.trim() ||
+    formInput.tujuanPembelajaran.trim() !== appliedCurriculumRef.current.tujuanPembelajaran.trim() ||
+    (formInput.alurTujuanPembelajaran || '').trim() !==
+      appliedCurriculumRef.current.alurTujuanPembelajaran.trim();
+
+  const hasCurriculumIdentityChanged = didCoreTopicOrStructureChange || didDesignFieldsChange;
+
   const handleStartNewModule = () => {
     setEditingModuleId(null);
     setHasSavedOnce(false);
     setEditMode(false);
     setIsNewModuleDraft(true);
+    setFormInput((prev) => ({
+      ...prev,
+      capaianPembelajaran:
+        prev.capaianPembelajaran.trim() ||
+        getSuggestedCapaianPembelajaran(prev.mapel, prev.fase, prev.kelas, prev.materiPokok),
+      tujuanPembelajaran:
+        prev.tujuanPembelajaran.trim() && prev.tujuanPembelajaran.includes('\n')
+          ? prev.tujuanPembelajaran
+          : getSuggestedTujuanPembelajaran(prev.mapel, prev.kelas, prev.materiPokok, prev.jenjang),
+      alurTujuanPembelajaran:
+        (prev.alurTujuanPembelajaran || '').trim() ||
+        getSuggestedAlurTujuanPembelajaran(
+          prev.mapel,
+          prev.fase,
+          prev.kelas,
+          prev.semester,
+          prev.pertemuanCount,
+          prev.materiPokok,
+        ),
+    }));
     setViewMode('full');
     setSettingsOpen(true);
   };
@@ -432,7 +469,7 @@ export default function App() {
       formInput.mapel !== prevApplied.mapel ||
       formInput.materiPokok.trim() !== prevApplied.materiPokok.trim();
 
-    if (hasCurriculumIdentityChanged) {
+    if (didCoreTopicOrStructureChange) {
       const rebuiltContent = buildSubjectAwareModuleTemplate(formInput);
       setModuleContent(rebuiltContent);
       if (topicOrMapelChanged) {
@@ -446,13 +483,64 @@ export default function App() {
         semester: formInput.semester,
         pertemuanCount: formInput.pertemuanCount,
         materiPokok: formInput.materiPokok,
+        capaianPembelajaran: formInput.capaianPembelajaran,
+        tujuanPembelajaran: formInput.tujuanPembelajaran,
+        alurTujuanPembelajaran: formInput.alurTujuanPembelajaran || '',
       };
       setIsNewModuleDraft(false);
       setSettingsOpen(false);
       setViewMode('full');
       showToast(
-        `Modul Ajar & seluruh lampiran ${formInput.mapel} (${formInput.kelas}, Sem ${formInput.semester}, ${formInput.pertemuanCount}x Pertemuan) berhasil diperbarui sesuai mapel.`,
+        `Modul Ajar, TP, ATP & seluruh lampiran ${formInput.mapel} (${formInput.kelas}, Sem ${formInput.semester}, ${formInput.pertemuanCount}x Pertemuan) berhasil diperbarui sesuai mapel.`,
       );
+      return;
+    }
+
+    if (didDesignFieldsChange) {
+      const nextTpList = parseModuleLines(
+        formInput.tujuanPembelajaran,
+        getSuggestedTujuanPembelajaranList(
+          formInput.mapel,
+          formInput.kelas,
+          formInput.materiPokok,
+          formInput.jenjang,
+        ),
+      );
+      const nextAtpList = parseModuleLines(
+        formInput.alurTujuanPembelajaran,
+        getSuggestedAtpList(
+          formInput.mapel,
+          formInput.fase,
+          formInput.kelas,
+          formInput.semester,
+          formInput.pertemuanCount,
+          formInput.materiPokok,
+        ),
+      );
+      setModuleContent((prev) => {
+        const updated: GeneratedModuleContent = {
+          ...prev,
+          desainPembelajaran: {
+            ...prev.desainPembelajaran,
+            tujuanPembelajaran: nextTpList,
+            alurTujuanPembelajaran: nextAtpList,
+          },
+        };
+        return {
+          ...updated,
+          kktp: buildAutoKktpFromModule(formInput, updated),
+        };
+      });
+      appliedCurriculumRef.current = {
+        ...appliedCurriculumRef.current,
+        capaianPembelajaran: formInput.capaianPembelajaran,
+        tujuanPembelajaran: formInput.tujuanPembelajaran,
+        alurTujuanPembelajaran: formInput.alurTujuanPembelajaran || '',
+      };
+      setIsNewModuleDraft(false);
+      setSettingsOpen(false);
+      setViewMode('full');
+      showToast('CP, Tujuan Pembelajaran (TP), ATP, dan KKTP berhasil diperbarui.');
       return;
     }
 
@@ -469,39 +557,80 @@ export default function App() {
     if (!authToken) return;
     setGenerating(true);
     try {
+      const lightweightInput: ModuleFormInput = {
+        ...formInput,
+        teacherSignature: '',
+        headmasterSignature: '',
+        schoolStamp: '',
+      };
       const res = await fetch('/api/generate', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${authToken}`,
         },
-        body: JSON.stringify({ input: formInput }),
+        body: JSON.stringify({ input: lightweightInput }),
       });
-      const data = await res.json();
-      if (!res.ok) {
+      const rawText = await res.text();
+      let data: { content?: GeneratedModuleContent; error?: string } = {};
+      try {
+        data = rawText ? (JSON.parse(rawText) as { content?: GeneratedModuleContent; error?: string }) : {};
+      } catch {
+        data = {};
+      }
+      if (!res.ok || !data.content) {
         showToast(data.error || 'Gagal menyusun modul ajar.');
         return;
       }
+      const generatedAtp =
+        Array.isArray(data.content?.desainPembelajaran?.alurTujuanPembelajaran) &&
+        data.content.desainPembelajaran.alurTujuanPembelajaran.length > 0
+          ? data.content.desainPembelajaran.alurTujuanPembelajaran
+          : getSuggestedAtpList(
+              formInput.mapel,
+              formInput.fase,
+              formInput.kelas,
+              formInput.semester,
+              formInput.pertemuanCount,
+              formInput.materiPokok,
+            );
+      const nextInput: ModuleFormInput = {
+        ...formInput,
+        tujuanPembelajaran:
+          Array.isArray(data.content?.desainPembelajaran?.tujuanPembelajaran) &&
+          data.content.desainPembelajaran.tujuanPembelajaran.length > 0
+            ? data.content.desainPembelajaran.tujuanPembelajaran.join('\n')
+            : formInput.tujuanPembelajaran,
+        alurTujuanPembelajaran: generatedAtp.join('\n'),
+      };
       const syncedContent: GeneratedModuleContent = {
         ...data.content,
-        kktp: buildAutoKktpFromModule(formInput, data.content),
+        desainPembelajaran: {
+          ...data.content.desainPembelajaran,
+          alurTujuanPembelajaran: generatedAtp,
+        },
+        kktp: buildAutoKktpFromModule(nextInput, data.content),
       };
+      setFormInput(nextInput);
       setModuleContent(syncedContent);
       setEditingModuleId(null);
       setHasSavedOnce(false);
       setIsNewModuleDraft(false);
       appliedCurriculumRef.current = {
-        jenjang: formInput.jenjang,
-        mapel: formInput.mapel,
-        kelas: formInput.kelas,
-        semester: formInput.semester,
-        pertemuanCount: formInput.pertemuanCount,
-        materiPokok: formInput.materiPokok,
+        jenjang: nextInput.jenjang,
+        mapel: nextInput.mapel,
+        kelas: nextInput.kelas,
+        semester: nextInput.semester,
+        pertemuanCount: nextInput.pertemuanCount,
+        materiPokok: nextInput.materiPokok,
+        capaianPembelajaran: nextInput.capaianPembelajaran,
+        tujuanPembelajaran: nextInput.tujuanPembelajaran,
+        alurTujuanPembelajaran: nextInput.alurTujuanPembelajaran || '',
       };
       setSettingsOpen(false);
       setViewMode('full');
       showToast(
-        `Modul Ajar ${formInput.mapel}, KKTP & Lampiran Lengkap (${formInput.jenjang} ${formInput.kelas}, Sem ${formInput.semester}, ${formInput.pertemuanCount}x Pertemuan) berhasil disusun.`,
+        `Modul Ajar ${nextInput.mapel}, TP, ATP, KKTP & Lampiran Lengkap (${nextInput.jenjang} ${nextInput.kelas}, Sem ${nextInput.semester}, ${nextInput.pertemuanCount}x Pertemuan) berhasil disusun.`,
       );
     } catch {
       showToast('Terjadi gangguan jaringan saat menyusun modul.');
@@ -553,24 +682,54 @@ export default function App() {
   };
 
   const handleOpenSavedModule = (record: SavedModuleRecord) => {
-    setFormInput({
+    const fallbackAtp = getSuggestedAtpList(
+      record.input.mapel,
+      record.input.fase,
+      record.input.kelas,
+      record.input.semester,
+      record.input.pertemuanCount,
+      record.input.materiPokok,
+    );
+    const resolvedAtp =
+      Array.isArray(record.content.desainPembelajaran?.alurTujuanPembelajaran) &&
+      record.content.desainPembelajaran.alurTujuanPembelajaran.length > 0
+        ? record.content.desainPembelajaran.alurTujuanPembelajaran
+        : fallbackAtp;
+    const resolvedTpText =
+      Array.isArray(record.content.desainPembelajaran?.tujuanPembelajaran) &&
+      record.content.desainPembelajaran.tujuanPembelajaran.length > 0
+        ? record.content.desainPembelajaran.tujuanPembelajaran.join('\n')
+        : record.input.tujuanPembelajaran;
+    const resolvedInput: ModuleFormInput = {
       ...record.input,
+      tujuanPembelajaran: resolvedTpText,
+      alurTujuanPembelajaran: record.input.alurTujuanPembelajaran || resolvedAtp.join('\n'),
       teacherSignature: currentUser?.teacherSignature || record.input.teacherSignature || '',
       headmasterSignature: currentUser?.headmasterSignature || record.input.headmasterSignature || '',
       schoolStamp: currentUser?.schoolStamp || record.input.schoolStamp || '',
       signaturePlacements: currentUser?.signaturePlacements || record.input.signaturePlacements,
+    };
+    setFormInput(resolvedInput);
+    setModuleContent({
+      ...record.content,
+      desainPembelajaran: {
+        ...record.content.desainPembelajaran,
+        alurTujuanPembelajaran: resolvedAtp,
+      },
     });
-    setModuleContent(record.content);
     setEditingModuleId(record.id);
     setHasSavedOnce(true);
     setIsNewModuleDraft(false);
     appliedCurriculumRef.current = {
-      jenjang: record.input.jenjang,
-      mapel: record.input.mapel,
-      kelas: record.input.kelas,
-      semester: record.input.semester,
-      pertemuanCount: record.input.pertemuanCount,
-      materiPokok: record.input.materiPokok,
+      jenjang: resolvedInput.jenjang,
+      mapel: resolvedInput.mapel,
+      kelas: resolvedInput.kelas,
+      semester: resolvedInput.semester,
+      pertemuanCount: resolvedInput.pertemuanCount,
+      materiPokok: resolvedInput.materiPokok,
+      capaianPembelajaran: resolvedInput.capaianPembelajaran,
+      tujuanPembelajaran: resolvedInput.tujuanPembelajaran,
+      alurTujuanPembelajaran: resolvedInput.alurTujuanPembelajaran || '',
     };
     setViewMode('full');
     showToast(`Membuka modul: ${record.title}`);

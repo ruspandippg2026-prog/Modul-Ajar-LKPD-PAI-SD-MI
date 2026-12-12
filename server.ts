@@ -471,16 +471,24 @@ async function startServer() {
   app.post('/api/generate-kktp', requireAuth, requirePasswordUpdated, async (req: AuthenticatedRequest, res: Response) => {
     const input = req.body?.input as ModuleFormInput | undefined;
     const tujuanPembelajaran = Array.isArray(req.body?.tujuanPembelajaran)
-      ? (req.body.tujuanPembelajaran as string[]).filter((x) => typeof x === 'string' && x.trim())
+      ? (req.body.tujuanPembelajaran as string[]).filter((x) => typeof x === 'string' && x.trim()).map((x) => x.trim())
       : [];
 
-    if (!input || !input.materiPokok || !input.mapel) {
+    if (!input || !input.materiPokok?.trim() || !input.mapel?.trim()) {
       return res.status(400).json({ error: 'Identitas materi modul belum lengkap untuk menyusun KKTP.' });
     }
 
     try {
+      const inputTpLines = (input.tujuanPembelajaran || '')
+        .split(/\r?\n/)
+        .map((s) => s.trim())
+        .filter(Boolean);
       const tpList =
-        tujuanPembelajaran.length > 0 ? tujuanPembelajaran : [input.tujuanPembelajaran || input.materiPokok];
+        tujuanPembelajaran.length > 0
+          ? tujuanPembelajaran
+          : inputTpLines.length > 0
+            ? inputTpLines
+            : [input.materiPokok.trim()];
       const kktp = await generateKktpFromModule(input, tpList);
       return res.json({ kktp });
     } catch (error) {
@@ -673,6 +681,7 @@ async function startServer() {
     const sanitizedModule = rawMod
       ? {
           tujuanPembelajaran: sanitizeStrList(rawMod.tujuanPembelajaran, 20),
+          alurTujuanPembelajaran: sanitizeStrList(rawMod.alurTujuanPembelajaran, 20),
           pemahamanBermakna: typeof rawMod.pemahamanBermakna === 'string' ? rawMod.pemahamanBermakna.trim() : '',
           pertanyaanPemantik: sanitizeStrList(rawMod.pertanyaanPemantik, 10),
           materi: (() => {
@@ -797,6 +806,7 @@ async function startServer() {
           : 'Teladan Mulia Asmaulhusna (Al-Malik, Al-Aziz, Al-Quddus, As-Salam, Al-Mu’min)',
       capaianPembelajaran: typeof rawCtx.capaianPembelajaran === 'string' ? rawCtx.capaianPembelajaran : '',
       tujuanPembelajaranInput: typeof rawCtx.tujuanPembelajaranInput === 'string' ? rawCtx.tujuanPembelajaranInput : '',
+      alurTujuanPembelajaranInput: typeof rawCtx.alurTujuanPembelajaranInput === 'string' ? rawCtx.alurTujuanPembelajaranInput : '',
       teacherName: typeof rawCtx.teacherName === 'string' ? rawCtx.teacherName : req.authUser.name,
       teacherNip: typeof rawCtx.teacherNip === 'string' ? rawCtx.teacherNip : '-',
       headmasterName: typeof rawCtx.headmasterName === 'string' ? rawCtx.headmasterName : 'Kepala Sekolah',
@@ -2757,16 +2767,43 @@ window.__ACTIVE_STUDENT__ = null;
 
       var mod = ctx.module && typeof ctx.module === 'object' ? ctx.module : null;
 
-      // 4. Tujuan Pembelajaran (#sec-tujuan)
+      // 4. Tujuan & Alur Tujuan Pembelajaran (#sec-tujuan)
       var secTujuan = document.getElementById('sec-tujuan');
       if (secTujuan) {
         var tujuanSub = secTujuan.querySelector('p');
         if (tujuanSub) {
-          tujuanSub.textContent = 'Capaian & Tujuan Pembelajaran ' + mapelName + ' \u2022 ' + kelasLabel + ' (' + schoolLabel + ')';
+          tujuanSub.textContent = 'Capaian, Tujuan (TP) & Alur Tujuan Pembelajaran (ATP) ' + mapelName + ' \u2022 ' + kelasLabel + ' (' + schoolLabel + ')';
         }
+        var splitLines = function(txt) {
+          return String(txt || '').split(/\r?\n/).map(function(s) {
+            return s.replace(/^\s*(?:\d+[.)]\s+|[-•*]\s+)/, '').trim();
+          }).filter(Boolean);
+        };
+        var isAsmaulDefaultTopic = materiTitle.toLowerCase().indexOf('asmaulhusna') >= 0 && materiTitle.toLowerCase().indexOf('al-malik') >= 0;
+        var inputTpLines = splitLines(ctx.tujuanPembelajaranInput);
         var tpList = mod && Array.isArray(mod.tujuanPembelajaran) && mod.tujuanPembelajaran.length > 0
           ? mod.tujuanPembelajaran
-          : (ctx.tujuanPembelajaranInput ? [ctx.tujuanPembelajaranInput] : ASMAULHUSNA_DEFAULT.tujuan);
+          : (inputTpLines.length > 0
+              ? inputTpLines
+              : (isAsmaulDefaultTopic
+                  ? ASMAULHUSNA_DEFAULT.tujuan
+                  : [
+                      'Memahami konsep pokok dan makna utama materi "' + materiTitle + '" pada mapel ' + mapelName + '.',
+                      'Membaca, melafalkan, dan mempraktikkan keterampilan inti terkait "' + materiTitle + '" dengan tepat.',
+                      'Membiasakan nilai keteladanan dan penerapan "' + materiTitle + '" di ' + kelasLabel + ' maupun di rumah.'
+                    ]));
+
+        var inputAtpLines = splitLines(ctx.alurTujuanPembelajaranInput);
+        var atpList = mod && Array.isArray(mod.alurTujuanPembelajaran) && mod.alurTujuanPembelajaran.length > 0
+          ? mod.alurTujuanPembelajaran
+          : (inputAtpLines.length > 0
+              ? inputAtpLines
+              : [
+                  'Tahap 1 (Pemahaman Awal): Murid mengenal konsep inti dan istilah dasar pada materi "' + materiTitle + '".',
+                  'Tahap 2 (Aplikasi Konsep): Murid berdiskusi, berlatih, dan mempraktikkan materi "' + materiTitle + '".',
+                  'Tahap 3 (Refleksi & Evaluasi): Murid merefleksikan nilai kebaikan dan menuntaskan asesmen materi.'
+                ]);
+
         var tujuanGrid = secTujuan.querySelector('.grid');
         if (tujuanGrid && tpList.length > 0) {
           var tpCardsHtml = tpList.map(function(tp, idx) {
@@ -2778,6 +2815,19 @@ window.__ACTIVE_STUDENT__ = null;
               '</div>' +
             '</div>';
           }).join('');
+          if (atpList.length > 0) {
+            tpCardsHtml += '<div class="bg-teal-50 p-4 rounded-2xl border-l-4 border-teal-600 flex items-start gap-3 md:col-span-2">' +
+              '<span class="bg-teal-600 text-white rounded-full w-7 h-7 flex items-center justify-center font-bold text-sm shrink-0"><i class="fa-solid fa-route text-xs"></i></span>' +
+              '<div class="w-full">' +
+                '<h4 class="font-bold text-teal-950">Alur Tujuan Pembelajaran (ATP) — ' + escapeHtml(mapelName) + '</h4>' +
+                '<ol class="list-decimal list-outside ml-4 text-sm text-slate-700 mt-1.5 space-y-1">' +
+                  atpList.map(function(stage) {
+                    return '<li>' + escapeHtml(stage) + '</li>';
+                  }).join('') +
+                '</ol>' +
+              '</div>' +
+            '</div>';
+          }
           if (ctx.capaianPembelajaran) {
             tpCardsHtml += '<div class="bg-amber-50 p-4 rounded-2xl border-l-4 border-amber-500 flex items-start gap-3 md:col-span-2">' +
               '<span class="bg-amber-500 text-white rounded-full w-7 h-7 flex items-center justify-center font-bold text-sm shrink-0"><i class="fa-solid fa-star text-xs"></i></span>' +

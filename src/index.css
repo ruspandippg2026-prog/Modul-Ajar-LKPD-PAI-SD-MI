@@ -63,12 +63,12 @@
   text-justify: inter-word;
 }
 
-/* Full 1-page A4 height for each Lampiran (1-10) */
+/* Full 1-page A4 height for each Lampiran (1-9) */
 .lampiran-page {
   min-height: 256mm;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  gap: 0.85rem;
 }
 
 @page {

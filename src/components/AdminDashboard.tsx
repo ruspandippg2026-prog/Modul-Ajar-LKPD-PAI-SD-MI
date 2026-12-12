@@ -62,7 +62,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [deleteTarget, setDeleteTarget] = useState<UserProfile | null>(null);
   const [searchTeacher, setSearchTeacher] = useState('');
 
-  const effectiveAppUrl = appUrl || (typeof window !== 'undefined' ? window.location.origin : '');
+  const rawAppUrl = appUrl || (typeof window !== 'undefined' ? window.location.origin : '');
+  const isPrivateDevUrl = /^https?:\/\/ais-dev-/i.test(rawAppUrl);
+  const effectiveAppUrl = isPrivateDevUrl
+    ? rawAppUrl.replace(/^(https?:\/\/)ais-dev-/i, '$1ais-pre-')
+    : rawAppUrl;
 
   const fetchUsers = async () => {
     setLoadingUsers(true);
@@ -310,15 +314,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       )}
 
       {/* Share Permanent App Link Card */}
-      <section className="bg-white border border-slate-200 rounded-xl p-6">
+      <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
           <div className="space-y-1.5">
             <div className="flex items-center gap-2 text-slate-900 font-serif-title font-bold text-lg">
               <Link2 className="w-5 h-5 text-teal-700" />
-              <h2>Bagikan Tautan Aplikasi Permanen ke Guru</h2>
+              <h2>Bagikan Tautan Aplikasi ke Guru</h2>
             </div>
             <p className="text-sm text-slate-600 max-w-2xl">
-              Satu tautan ini berlaku selamanya untuk login Admin dan seluruh Guru dari mana saja dan kapan saja. Setiap pembaruan aplikasi otomatis aktif pada tautan yang sama.
+              Gunakan tautan ini untuk login Admin dan seluruh Guru dari perangkat masing-masing.
             </p>
           </div>
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
@@ -343,6 +347,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </button>
           </div>
         </div>
+        {isPrivateDevUrl && (
+          <div className="bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 text-xs text-amber-950 leading-relaxed">
+            <strong>Penting untuk Akses Guru:</strong> Tautan pratinjau editor (<code className="font-mono">ais-dev-...</code>) bersifat privat dan tidak bisa dibuka di akun guru lain. Tautan di atas otomatis diarahkan ke alamat <strong>Shared App</strong> (<code className="font-mono">ais-pre-...</code>)—pastikan fitur <strong>Share App</strong> sudah diaktifkan di kanan atas editor AI Studio, atau klik tombol <strong>Deploy</strong> untuk mendapatkan tautan publik permanen bagi semua guru.
+          </div>
+        )}
       </section>
 
       {/* Main Grid: Add Teacher + Teacher Directory */}

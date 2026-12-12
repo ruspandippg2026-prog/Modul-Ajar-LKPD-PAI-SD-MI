@@ -61,6 +61,7 @@ export function buildUnifiedMediaCtx(
     materiPokok: input.materiPokok,
     capaianPembelajaran: input.capaianPembelajaran,
     tujuanPembelajaranInput: input.tujuanPembelajaran,
+    alurTujuanPembelajaranInput: input.alurTujuanPembelajaran || '',
     schoolName: input.schoolName,
     teacherName: input.teacherName,
     teacherNip: input.teacherNip,
@@ -75,6 +76,7 @@ export function buildUnifiedMediaCtx(
       ? {
           module: {
             tujuanPembelajaran: content.desainPembelajaran?.tujuanPembelajaran || [],
+            alurTujuanPembelajaran: content.desainPembelajaran?.alurTujuanPembelajaran || [],
             pemahamanBermakna: content.desainPembelajaran?.pemahamanBermakna || '',
             pertanyaanPemantik: content.desainPembelajaran?.pertanyaanPemantik || [],
             materi: {

@@ -398,16 +398,205 @@ export function getSuggestedCapaianPembelajaran(
   return `Murid memahami konsep utama mata pelajaran ${mapel} (${fase} / ${kelas})${topicText}, membaca dan menghafalkan dalil atau lafaz terkait dengan tartil, serta membiasakan pengamalan nilai akhlak mulia dan ibadah dalam kehidupan sehari-hari di madrasah maupun di rumah.`;
 }
 
+export function parseModuleLines(raw: string | undefined, fallback: string[]): string[] {
+  if (!raw || typeof raw !== 'string') return fallback;
+  const lines = raw
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^\s*(?:\d+[.)]\s+|[-•*]\s+)/, '').trim())
+    .filter((line) => line.length > 0);
+  return lines.length >= 2 ? lines : fallback;
+}
+
+export function getSuggestedTujuanPembelajaranList(
+  mapel: string,
+  kelas: string,
+  materiPokok?: string,
+  jenjang: JenjangType = 'MI',
+): string[] {
+  const topicLabel = (materiPokok || 'materi pembelajaran').trim();
+  const lowMapel = (mapel || '').toLowerCase();
+  const lowTopic = topicLabel.toLowerCase();
+
+  if (
+    !lowMapel.includes('bahasa arab') &&
+    !lowMapel.includes('fikih') &&
+    !lowMapel.includes('sejarah') &&
+    !lowMapel.includes('ski') &&
+    !lowMapel.includes('qur') &&
+    !lowMapel.includes('hadis') &&
+    !lowMapel.includes('akidah') &&
+    lowTopic.includes('asmaulhusna') &&
+    lowTopic.includes('al-malik')
+  ) {
+    return [
+      'Murid dapat menjelaskan pengertian dan arti lima Asmaulhusna (Al-Malik, Al-Aziz, Al-Quddus, As-Salam, Al-Mu’min) dengan tepat melalui diskusi kelompok.',
+      'Murid dapat melafalkan dan menghafalkan lima Asmaulhusna beserta artinya secara tartil dengan makhraj yang benar.',
+      'Murid dapat mengidentifikasi contoh perilaku meneladani sifat Al-Malik, Al-Aziz, Al-Quddus, As-Salam, dan Al-Mu’min di lingkungan sekolah dan rumah.',
+      'Murid dapat merancang karya kreatif berupa kartu kaligrafi atau poster mini akhlak mulia Asmaulhusna secara berkelompok.',
+      'Murid dapat membiasakan sikap tertib, menjaga kebersihan kelas, menjaga lisan, dan menciptakan rasa aman bagi teman sebaya.',
+    ];
+  }
+
+  if (lowMapel.includes('bahasa arab')) {
+    return [
+      `Murid ${kelas} dapat menyimak (istima’) dan menirukan pelafalan kosakata (mufradat) berharakat tentang "${topicLabel}" dengan makhraj yang benar.`,
+      `Murid ${kelas} dapat menghafalkan serta menyebutkan arti kosakata kunci Bahasa Arab terkait "${topicLabel}" secara tepat.`,
+      `Murid ${kelas} dapat mempraktikkan percakapan (kalam/hiwar) sederhana berpasangan secara santun dan percaya diri.`,
+      `Murid ${kelas} dapat membaca nyaring (qira’ah) kalimat pendek berbahasa Arab berharakat dengan intonasi yang tepat.`,
+      `Murid ${kelas} dapat menyalin, melengkapi, dan merangkai kata/kalimat Bahasa Arab sederhana (kitabah) tentang "${topicLabel}".`,
+    ];
+  }
+
+  if (lowMapel.includes('fikih')) {
+    return [
+      `Murid ${kelas} dapat menjelaskan pengertian, ketentuan dasar, dan hikmah syariat dari materi "${topicLabel}" dengan tepat.`,
+      `Murid ${kelas} dapat membaca serta menghafalkan dalil naqli, niat, atau doa terkait "${topicLabel}" dengan lafaz yang fasih.`,
+      `Murid ${kelas} dapat mengidentifikasi rukun, syarat sah, dan hal-hal yang membatalkan dalam ketentuan "${topicLabel}".`,
+      `Murid ${kelas} dapat mempraktikkan tata cara pelaksanaan "${topicLabel}" secara runtut dan benar melalui simulasi terbimbing.`,
+      `Murid ${kelas} dapat membiasakan pengamalan ibadah atau ketentuan fikih terkait "${topicLabel}" dengan tertib di ${jenjang} dan di rumah.`,
+    ];
+  }
+
+  if (lowMapel.includes('qur') || lowMapel.includes('hadis')) {
+    return [
+      `Murid ${kelas} dapat melafalkan ayat Al-Qur’an atau hadis pada materi "${topicLabel}" secara tartil sesuai makharijul huruf.`,
+      `Murid ${kelas} dapat mengidentifikasi hukum bacaan ilmu tajwid dan arti kosakata (mufradat) kunci dalam materi "${topicLabel}".`,
+      `Murid ${kelas} dapat menghafalkan teks ayat/hadis beserta terjemahannya terkait "${topicLabel}" dengan lancar.`,
+      `Murid ${kelas} dapat menjelaskan pesan pokok dan isi kandungan materi "${topicLabel}" melalui diskusi kelompok.`,
+      `Murid ${kelas} dapat mengamalkan nilai-nilai ajaran Al-Qur’an dan hadis dari materi "${topicLabel}" dalam perilaku sehari-hari.`,
+    ];
+  }
+
+  if (lowMapel.includes('akidah')) {
+    return [
+      `Murid ${kelas} dapat menjelaskan konsep dasar keimanan, kalimat tayyibah, atau akhlak pada materi "${topicLabel}" dengan benar.`,
+      `Murid ${kelas} dapat membaca dan menghafalkan dalil naqli atau lafaz tayyibah terkait "${topicLabel}" dengan fasih.`,
+      `Murid ${kelas} dapat membedakan contoh akhlak terpuji (mahmudah) dan akhlak tercela (mazmumah) sesuai konteks "${topicLabel}".`,
+      `Murid ${kelas} dapat membuat peta konsep atau karya poster ajakan kebaikan bertema "${topicLabel}" secara kreatif.`,
+      `Murid ${kelas} dapat membiasakan akhlakul karimah dan penghayatan nilai tauhid dari "${topicLabel}" di ${jenjang} dan rumah.`,
+    ];
+  }
+
+  if (lowMapel.includes('sejarah') || lowMapel.includes('ski')) {
+    return [
+      `Murid ${kelas} dapat menjelaskan latar belakang, tokoh utama, dan tempat terjadinya peristiwa pada materi "${topicLabel}".`,
+      `Murid ${kelas} dapat mengurutkan kronologi peristiwa sejarah Islam pada topik "${topicLabel}" secara runtut.`,
+      `Murid ${kelas} dapat menganalisis strategi dakwah, perjuangan, dan keteladanan tokoh dalam materi "${topicLabel}".`,
+      `Murid ${kelas} dapat menceritakan kembali kisah atau membuat lini masa/peta konsep "${topicLabel}" bersama kelompok.`,
+      `Murid ${kelas} dapat memetik ibrah (hikmah sejarah) dari materi "${topicLabel}" untuk diterapkan dalam kehidupan masa kini.`,
+    ];
+  }
+
+  return [
+    `Murid ${kelas} dapat menjelaskan pengertian dan makna pokok materi "${topicLabel}" pada mata pelajaran ${mapel} dengan tepat.`,
+    `Murid ${kelas} dapat membaca, menghafalkan, serta memahami pesan dalil atau konsep utama terkait "${topicLabel}".`,
+    `Murid ${kelas} dapat mengidentifikasi contoh sikap dan penerapan nyata materi "${topicLabel}" di ${jenjang} dan di rumah.`,
+    `Murid ${kelas} dapat bekerja sama secara aktif dalam diskusi kelompok untuk memecahkan studi kasus kontekstual sesuai materi.`,
+    `Murid ${kelas} dapat mempraktikkan pembiasaan nilai keteladanan dari materi "${topicLabel}" secara konsisten dalam keseharian.`,
+  ];
+}
+
 export function getSuggestedTujuanPembelajaran(
   mapel: string,
   kelas: string,
   materiPokok?: string,
+  jenjang: JenjangType = 'MI',
 ): string {
-  const topicLabel = materiPokok || 'materi pembelajaran';
-  if (isBahasaArabMapel(mapel)) {
-    return `Murid ${kelas} mampu melafalkan dan menghafalkan kosakata (mufradat) berharakat dengan makhraj yang benar, mempraktikkan dialog (hiwar) singkat, memahami teks bacaan (qira’ah), serta menyusun kalimat berbahasa Arab sederhana terkait topik "${topicLabel}".`;
+  return getSuggestedTujuanPembelajaranList(mapel, kelas, materiPokok, jenjang).join('\n');
+}
+
+export function getSuggestedAtpList(
+  mapel: string,
+  fase: 'Fase A' | 'Fase B' | 'Fase C',
+  kelas: string,
+  semester: SemesterType,
+  pertemuanCount: PertemuanCount,
+  materiPokok?: string,
+): string[] {
+  const topicLabel = (materiPokok || 'materi pembelajaran').trim();
+  const semText = semester === '1' ? 'Ganjil' : 'Genap';
+  const lowMapel = (mapel || '').toLowerCase();
+
+  let stages: string[];
+
+  if (lowMapel.includes('bahasa arab')) {
+    stages = [
+      `Tahap 1 (Pertemuan 1 — Istima’ & Mufradat): Murid menyimak bunyi ujaran, menirukan pelafalan, dan mengenal kosakata inti berharakat tentang "${topicLabel}" (${fase} / ${kelas} Sem ${semText}).`,
+      `Tahap 2 (Pertemuan 1 — Pemahaman Makna): Murid menghafalkan mufradat dasar dan menyalin lafaz Arab berharakat dengan tepat.`,
+      `Tahap 3 (Pertemuan 2 — Kalam / Hiwar): Murid mempraktikkan dialog pendek (hiwar) sederhana berpasangan sesuai konteks "${topicLabel}".`,
+      `Tahap 4 (Pertemuan 2 — Qira’ah & Kitabah): Murid membaca nyaring teks qira’ah berharakat, menyusun kalimat tarkib dasar, dan menuntaskan asesmen formatif.`,
+      `Tahap 5 (Pertemuan 3 — Penguatan Tarkib): Murid menyusun kalimat dan proyek kartu kamus mini Bahasa Arab secara berkelompok.`,
+      `Tahap 6 (Pertemuan 3 — Evaluasi Sumatif): Murid merefleksikan keterampilan berbahasa Arab serta menyelesaikan evaluasi sumatif akhir.`,
+    ];
+  } else if (lowMapel.includes('fikih')) {
+    stages = [
+      `Tahap 1 (Pertemuan 1 — Konsep & Dalil Fikih): Murid memahami pengertian, dasar hukum, serta dalil/niat utama pada materi "${topicLabel}" (${fase} / ${kelas} Sem ${semText}).`,
+      `Tahap 2 (Pertemuan 1 — Rukun & Syarat): Murid mengidentifikasi rukun, syarat sah, dan ketentuan pokok "${topicLabel}" melalui telaah kasus.`,
+      `Tahap 3 (Pertemuan 2 — Simulasi Praktik Ibadah): Murid mempraktikkan tata cara pelaksanaan "${topicLabel}" langkah demi langkah secara terbimbing.`,
+      `Tahap 4 (Pertemuan 2 — Unjuk Kerja & Pembiasaan): Murid menunjukkan keterampilan praktik dengan benar serta menyusun komitmen pembiasaan ibadah.`,
+      `Tahap 5 (Pertemuan 3 — Pendalaman Kasus Fikih): Murid menganalisis kekeliruan umum dalam praktik dan merumuskan solusi sesuai kaidah fikih.`,
+      `Tahap 6 (Pertemuan 3 — Evaluasi Sumatif): Murid menuntaskan uji praktik dan tes sumatif ketercapaian materi "${topicLabel}".`,
+    ];
+  } else if (lowMapel.includes('qur') || lowMapel.includes('hadis')) {
+    stages = [
+      `Tahap 1 (Pertemuan 1 — Bacaan Tartil): Murid menyimak dan melafalkan ayat/hadis materi "${topicLabel}" sesuai makharijul huruf (${fase} / ${kelas} Sem ${semText}).`,
+      `Tahap 2 (Pertemuan 1 — Tajwid & Mufradat): Murid mengidentifikasi hukum tajwid dan arti kata kunci dalam bacaan.`,
+      `Tahap 3 (Pertemuan 2 — Hafalan & Isi Kandungan): Murid menghafalkan ayat/hadis serta menelaah isi kandungan pesan utamanya.`,
+      `Tahap 4 (Pertemuan 2 — Pengamalan & Refleksi): Murid mengaitkan pesan ayat/hadis dengan perilaku terpuji di sekolah dan rumah.`,
+      `Tahap 5 (Pertemuan 3 — Proyek Kaligrafi & Murajaah): Murid menyempurnakan hafalan, menyalin ayat/hadis secara rapi, dan mempresentasikan karya.`,
+      `Tahap 6 (Pertemuan 3 — Evaluasi Sumatif): Murid menyelesaikan asesmen bacaan, pemahaman kandungan, dan tes tertulis akhir.`,
+    ];
+  } else if (lowMapel.includes('akidah')) {
+    stages = [
+      `Tahap 1 (Pertemuan 1 — Pemahaman Konsep & Dalil): Murid mengenal konsep akidah/akhlak dan melafalkan dalil atau kalimat tayyibah "${topicLabel}" (${fase} / ${kelas} Sem ${semText}).`,
+      `Tahap 2 (Pertemuan 1 — Penghayatan Nilai): Murid mengidentifikasi makna inti serta hikmah keimanan dari materi "${topicLabel}".`,
+      `Tahap 3 (Pertemuan 2 — Studi Kasus Adab): Murid membedakan perilaku terpuji dan tercela serta menyusun karya poster/kaligrafi akhlak.`,
+      `Tahap 4 (Pertemuan 2 — Pembiasaan Nyata): Murid mempraktikkan keteladanan akhlakul karimah dalam interaksi kelas dan komitmen harian.`,
+      `Tahap 5 (Pertemuan 3 — Simulasi Peran): Murid mendemonstrasikan simulasi peran adab Islami dan saling memberi umpan balik.`,
+      `Tahap 6 (Pertemuan 3 — Evaluasi Sumatif): Murid merefleksikan pengamalan akhlak dan menuntaskan asesmen sumatif.`,
+    ];
+  } else if (lowMapel.includes('sejarah') || lowMapel.includes('ski')) {
+    stages = [
+      `Tahap 1 (Pertemuan 1 — Latar & Tokoh Sejarah): Murid mengenal latar belakang, waktu, tempat, dan tokoh utama dalam peristiwa "${topicLabel}" (${fase} / ${kelas} Sem ${semText}).`,
+      `Tahap 2 (Pertemuan 1 — Urutan Kronologi): Murid menyusun kronologi peristiwa sejarah secara runtut melalui diskusi kelompok.`,
+      `Tahap 3 (Pertemuan 2 — Strategi & Peta Konsep): Murid menganalisis perjuangan dan keteladanan tokoh lalu membuat peta konsep sejarah.`,
+      `Tahap 4 (Pertemuan 2 — Cerita Ulang & Ibrah): Murid menceritakan ulang peristiwa sejarah serta merumuskan hikmah (ibrah) untuk masa kini.`,
+      `Tahap 5 (Pertemuan 3 — Presentasi Lini Masa): Murid mempresentasikan proyek lini masa dan mendiskusikan penerapan sikap teladan di sekolah.`,
+      `Tahap 6 (Pertemuan 3 — Evaluasi Sumatif): Murid merefleksikan keteladanan sejarah Islam dan menyelesaikan asesmen sumatif.`,
+    ];
+  } else {
+    stages = [
+      `Tahap 1 (Pertemuan 1 — Pemahaman Konsep & Dalil): Murid mengenal konsep pokok, arti istilah, dan dalil utama materi "${topicLabel}" (${fase} / ${kelas} Sem ${semText}).`,
+      `Tahap 2 (Pertemuan 1 — Eksplorasi & Pelafalan): Murid berlatih melafalkan bacaan inti dan memetakan contoh sikap terkait "${topicLabel}".`,
+      `Tahap 3 (Pertemuan 2 — Aplikasi & Karya Kreatif): Murid menganalisis studi kasus nyata serta membuat karya/praktik penerapan "${topicLabel}".`,
+      `Tahap 4 (Pertemuan 2 — Pembiasaan & Refleksi): Murid mempresentasikan hasil karya dan menyusun komitmen pembiasaan harian.`,
+      `Tahap 5 (Pertemuan 3 — Pendalaman & Simulasi): Murid mendemonstrasikan simulasi peran atau penguatan konsep kontekstual di kelas.`,
+      `Tahap 6 (Pertemuan 3 — Evaluasi Sumatif): Murid merefleksikan pencapaian belajar dan menyelesaikan asesmen sumatif akhir.`,
+    ];
   }
-  return `Murid ${kelas} mampu memahami konsep pokok, menjelaskan pesan utama dan dalil terkait, serta mempraktikkan nilai keteladanan dari materi "${topicLabel}" melalui diskusi, karya kreatif, dan pembiasaan harian.`;
+
+  if (pertemuanCount === 1) {
+    return [
+      stages[0].replace('Pertemuan 1 — ', 'Awal — '),
+      stages[2].replace('Pertemuan 2 — ', 'Inti — '),
+      stages[3].replace('Pertemuan 2 — ', 'Penutup — '),
+    ];
+  }
+  if (pertemuanCount === 2) {
+    return stages.slice(0, 4);
+  }
+  return stages;
+}
+
+export function getSuggestedAlurTujuanPembelajaran(
+  mapel: string,
+  fase: 'Fase A' | 'Fase B' | 'Fase C',
+  kelas: string,
+  semester: SemesterType,
+  pertemuanCount: PertemuanCount,
+  materiPokok?: string,
+): string {
+  return getSuggestedAtpList(mapel, fase, kelas, semester, pertemuanCount, materiPokok).join('\n');
 }
 
 export type SubjectProfileKey =
@@ -531,13 +720,33 @@ export function buildAutoKktpFromModule(
   const tpList =
     content.desainPembelajaran.tujuanPembelajaran.length > 0
       ? content.desainPembelajaran.tujuanPembelajaran
-      : [input.tujuanPembelajaran];
+      : input.tujuanPembelajaran
+          .split(/\r?\n/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+  const effectiveTpList = tpList.length > 0 ? tpList : [input.materiPokok];
+
+  const normalizeTp = (s: string) =>
+    s
+      .replace(/^\d+[\.\)]\s*/, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toLowerCase();
+
+  const baseMapelName = input.mapel.split('(')[0].trim().toLowerCase();
+  const matchesActiveMapel = content.kktp
+    ? content.kktp.mapel
+      ? content.kktp.mapel === input.mapel
+      : content.kktp.deskripsiKriteriaUmum.includes(input.mapel) ||
+        (baseMapelName.length > 0 && content.kktp.deskripsiKriteriaUmum.toLowerCase().includes(baseMapelName))
+    : false;
 
   if (
     content.kktp &&
     content.kktp.materiPokok === input.materiPokok &&
-    content.kktp.deskripsiKriteriaUmum.includes(input.mapel) &&
-    content.kktp.daftarKktp.length === tpList.length
+    matchesActiveMapel &&
+    content.kktp.daftarKktp.length === effectiveTpList.length &&
+    content.kktp.daftarKktp.every((row, idx) => normalizeTp(row.tujuanPembelajaran) === normalizeTp(effectiveTpList[idx]))
   ) {
     return content.kktp;
   }
@@ -561,10 +770,11 @@ export function buildAutoKktpFromModule(
       : 'Mampu menguasai materi secara mendalam, mengaitkannya dengan dalil/kehidupan nyata, serta membimbing teman sebaya.';
 
   return {
+    mapel: input.mapel,
     materiPokok: input.materiPokok,
     kkmAtauBatasTuntas: 75,
     deskripsiKriteriaUmum: `Kriteria Ketercapaian Tujuan Pembelajaran (KKTP) disusun otomatis mengacu pada Capaian Pembelajaran ${input.mapel} ${input.fase} (${input.kelas} Semester ${input.semester}) materi "${input.materiPokok}". Murid dinyatakan mencapai ketuntasan minimal apabila memenuhi kategori Cakap (skor 75–85) pada seluruh indikator tujuan pembelajaran.`,
-    daftarKktp: tpList.map((tp, idx) => ({
+    daftarKktp: effectiveTpList.map((tp, idx) => ({
       no: idx + 1,
       tujuanPembelajaran: tp,
       indikatorKetercapaian: `Murid mampu memahami, menjelaskan, dan mempraktikkan kompetensi: ${tp.replace(/^Murid\s+(dapat|mampu)\s+/i, '')}`,
@@ -612,9 +822,11 @@ export function getSuggestedAlokasi(pertemuan: PertemuanCount, kelas: string): s
 export function createDefaultModuleInput(teacherName = '', schoolName = '', teacherNip = ''): ModuleFormInput {
   const resolvedSchool = schoolName || 'MIS Nurul Ulum';
   const inferredJenjang: JenjangType = /\b(SD|SDN|SDS|SDIT)\b/i.test(resolvedSchool) ? 'SD' : 'MI';
+  const defaultMapel = 'Pendidikan Agama Islam dan Budi Pekerti (PAI & BP)';
+  const defaultTopic = 'Teladan Mulia Asmaulhusna (Al-Malik, Al-Aziz, Al-Quddus, As-Salam, Al-Mu’min)';
   return {
     jenjang: inferredJenjang,
-    mapel: 'Pendidikan Agama Islam dan Budi Pekerti (PAI & BP)',
+    mapel: defaultMapel,
     fase: 'Fase B',
     kelas: 'Kelas 4',
     semester: '1',
@@ -627,11 +839,18 @@ export function createDefaultModuleInput(teacherName = '', schoolName = '', teac
     headmasterName: 'Kepala Sekolah / Madrasah',
     headmasterNip: 'NIP. 19750101 200003 1 001',
     kotaTanggal: 'Indonesia, November 2026',
-    materiPokok: 'Teladan Mulia Asmaulhusna (Al-Malik, Al-Aziz, Al-Quddus, As-Salam, Al-Mu’min)',
+    materiPokok: defaultTopic,
     capaianPembelajaran:
       'Murid memahami beberapa asmaulhusna (Al-Malik, Al-Aziz, Al-Quddus, As-Salam, Al-Mu’min), membaca dan menghafalkan artinya dengan baik, serta membiasakan perilaku menjaga kebersihan, kemandirian, kedamaian, dan saling menghormati dalam kehidupan sehari-hari.',
-    tujuanPembelajaran:
-      'Murid mampu menjelaskan arti lima Asmaulhusna beserta teladan akhlak mulianya melalui kegiatan diskusi, menghafal secara tartil, serta mempraktikkan sikap cinta damai dan menjaga kesucian diri di sekolah maupun di rumah.',
+    tujuanPembelajaran: getSuggestedTujuanPembelajaran(defaultMapel, 'Kelas 4', defaultTopic, inferredJenjang),
+    alurTujuanPembelajaran: getSuggestedAlurTujuanPembelajaran(
+      defaultMapel,
+      'Fase B',
+      'Kelas 4',
+      '1',
+      2,
+      defaultTopic,
+    ),
     modelPembelajaran: 'Problem Based Learning (PBL) & Deep Learning',
     profilPancasila: [
       'Keimanan dan Ketakwaan terhadap Tuhan YME',
@@ -660,6 +879,12 @@ export const DEFAULT_SD_MI_MODULE_CONTENT: GeneratedModuleContent = {
       'Murid dapat mengidentifikasi contoh perilaku meneladani sifat Al-Malik, Al-Aziz, Al-Quddus, As-Salam, dan Al-Mu’min di lingkungan sekolah dan rumah.',
       'Murid dapat merancang karya kreatif berupa kartu kaligrafi atau poster mini akhlak mulia Asmaulhusna secara berkelompok.',
       'Murid dapat membiasakan sikap tertib, menjaga kebersihan kelas, menjaga lisan, dan menciptakan rasa aman bagi teman sebaya.',
+    ],
+    alurTujuanPembelajaran: [
+      'Tahap 1 (Pertemuan 1 — Pemahaman Konsep & Dalil): Murid mengenal arti lima Asmaulhusna (Al-Malik, Al-Aziz, Al-Quddus, As-Salam, Al-Mu’min) serta landasan Q.S. Al-A’raf/7:180 (Fase B / Kelas 4 Sem Ganjil).',
+      'Tahap 2 (Pertemuan 1 — Eksplorasi & Pelafalan): Murid melafalkan lima Asmaulhusna secara tartil dan memasangkan arti serta contoh perilaku sehari-hari.',
+      'Tahap 3 (Pertemuan 2 — Aplikasi & Karya Kreatif): Murid meneladani sifat Asmaulhusna melalui studi kasus kelas dan membuat karya poster mini/kartu kaligrafi.',
+      'Tahap 4 (Pertemuan 2 — Pembiasaan & Refleksi): Murid mempresentasikan karya (Gallery Walk), menyusun komitmen kebaikan harian, dan menuntaskan evaluasi.',
     ],
     pemahamanBermakna:
       'Mengenal dan menghayati Asmaulhusna menumbuhkan kesadaran mendalam bahwa Allah Swt. adalah Raja yang Maha Mulia, Maha Suci, Maha Pemberi Kedamaian, dan Maha Pemberi Keamanan sehingga murid terdorong menebarkan kedamaian serta menjaga kesucian hati dan lingkungan.',
@@ -747,103 +972,126 @@ export const DEFAULT_SD_MI_MODULE_CONTENT: GeneratedModuleContent = {
   },
   lampiran1Diagnostik: {
     pengantar:
-      'Asesmen diagnostik dilaksanakan di awal pertemuan untuk memetakan kondisi sosial-emosional, gaya belajar (visual, auditori, kinestetik), kemampuan literasi huruf Hijaiyah, serta pengetahuan awal murid SD/MI mengenai Asmaulhusna. Data diagnostik membantu guru melakukan pembelajaran berdiferensiasi agar setiap murid terbantu sesuai kebutuhannya.',
+      'Asesmen diagnostik dilaksanakan selama 15 menit pertama pada awal pertemuan untuk memetakan kondisi sosial-emosional, gaya belajar (visual, auditori, kinestetik), kemampuan literasi huruf Hijaiyah, serta pengetahuan awal murid SD/MI mengenai lima Asmaulhusna. Informasi diagnostik ini digunakan guru untuk menyusun pembelajaran berdiferensiasi pada kelompok belajar agar murid yang memerlukan pendampingan terbantu sejak awal dan murid yang sudah mahir memperoleh tantangan belajar yang bermakna.',
     instrumenNonKognitif: [
-      'Bagaimana perasaanmu saat mengikuti pelajaran Pendidikan Agama Islam hari ini? (Senang / Biasa Saja / Butuh Semangat)',
-      'Kegiatan belajar apa yang paling kamu sukai di kelas? (Mendengarkan cerita, mewarnai/menggambar kaligrafi, atau diskusi bermain peran)',
-      'Apakah kamu terbiasa membaca doa dan Al-Qur’an di rumah bersama orang tua?',
-      'Siapa teman di kelas yang paling nyaman diajak bekerja sama saat tugas kelompok?',
+      'Bagaimana perasaanmu saat mengikuti pelajaran Pendidikan Agama Islam hari ini? (Sangat Senang / Tenang / Masih Mengantuk / Butuh Semangat)',
+      'Kegiatan belajar apa yang paling kamu sukai di kelas? (Mendengarkan kisah Islami, menyanyikan lagu Asmaulhusna, mewarnai/kaligrafi, atau diskusi bermain peran)',
+      'Apakah kamu terbiasa membaca doa harian, Iqra’, atau Al-Qur’an di rumah bersama orang tua atau guru mengaji?',
+      'Bagaimana suasana belajar di rumah yang membuatmu paling nyaman dan mudah memahami pelajaran?',
+      'Siapa teman di kelas yang paling nyaman diajak bekerja sama dan berlatih hafalan saat tugas kelompok?',
     ],
     instrumenKognitif: [
-      'Pernahkah kamu mendengar istilah Asmaulhusna? Sebutkan 2 contoh nama baik Allah Swt. yang sudah kamu ketahui!',
-      'Bacalah lafaz Arab berikut dengan pelan: اَلْمَلِكُ – اَلْقُدُّوْسُ – اَلسَّلَامُ. Apakah kamu sudah lancar membacanya?',
-      'Jika melihat teman sedang bersedih atau bertengkar di halaman sekolah, sikap apa yang sebaiknya kamu lakukan?',
-      'Mengapa kita wajib menjaga kebersihan badan, pakaian, dan tempat salat sebelum beribadah kepada Allah Swt.?',
+      'Pernahkah kamu mendengar istilah Asmaulhusna? Sebutkan 2 contoh nama baik Allah Swt. beserta artinya yang sudah kamu ketahui!',
+      'Bacalah lafaz Arab berikut secara perlahan: اَلْمَلِكُ – اَلْعَزِيْزُ – اَلْقُدُّوْسُ – اَلسَّلَامُ. Huruf atau harakat mana yang menurutmu paling mudah atau sulit dibaca?',
+      'Jika melihat teman sedang bersedih, dijauhi, atau bertengkar di halaman sekolah, sikap Islami apa yang sebaiknya kamu lakukan?',
+      'Mengapa kita wajib menjaga kebersihan badan, pakaian, kelas, dan tempat salat sebelum beribadah kepada Allah Swt.?',
+      'Berikan satu contoh perbuatan amanah (dapat dipercaya) ketika diberi tanggung jawab oleh guru atau orang tua!',
     ],
     tindakLanjutPemetaan:
-      'Murid yang belum lancar membaca lafaz Arab diberikan pendampingan tutor sebaya dengan kartu huruf berharakat jelas. Murid yang sudah mahir diarahkan menjadi pemimpin kelompok kecil dan pengayaan hafalan dalil.',
+      'Berdasarkan hasil pemetaan awal, guru membagi pendampingan ke dalam 3 kategori kesiapan belajar: (1) Kelompok Perlu Bimbingan: murid yang belum lancar membaca huruf Arab bersambung dibimbing dengan kartu huruf berharakat jelas dan tutor sebaya; (2) Kelompok Berkembang: murid yang sudah mengenal arti dasar dilatih mengaitkan sifat Allah dengan contoh sikap di kelas; (3) Kelompok Siap/Mahir: murid yang sudah fasih dan hafal diarahkan menjadi pemimpin diskusi kelompok kecil serta diberi pengayaan hafalan Q.S. Al-A’raf/7:180.',
   },
   lampiran2PenilaianSikap: {
     pengantar:
-      'Penilaian non-tes dilakukan melalui observasi langsung perilaku spiritual dan sosial murid selama kegiatan pembelajaran berlangsung, mengacu pada Dimensi Profil Lulusan dan Profil Pelajar Rahmatan lil Alamin (Ta’addub, Qudwah, Tasamuh).',
+      'Penilaian non-tes dilaksanakan melalui observasi langsung terhadap sikap spiritual dan sosial murid selama proses pembelajaran berlangsung (pendahuluan, diskusi kelompok, karya, dan penutup). Instrumen ini mengacu pada Dimensi Profil Lulusan (Keimanan dan Ketakwaan, Penalaran Kritis, Kolaborasi, Kemandirian, Kreativitas, Kewargaan) serta nilai Profil Pelajar Rahmatan lil Alamin (Ta’addub, Qudwah, Tasamuh) agar pembinaan karakter murid terpantau secara objektif dan berkelanjutan.',
     aspekSikap: [
       {
         aspek: 'Religius & Adab (Ta’addub)',
         indikator: 'Berdoa dengan khusyuk sebelum dan sesudah belajar serta bersikap santun kepada guru dan teman.',
-        skor4: 'Selalu berdoa dengan khusyuk dan bersikap sangat santun tanpa perlu diingatkan.',
-        skor3: 'Sering berdoa dengan tertib dan bersikap sopan saat berinteraksi.',
-        skor2: 'Berdoa dan bersikap sopan apabila sesekali diingatkan guru.',
-        skor1: 'Belum menunjukkan kekhusyukan berdoa dan masih perlu bimbingan adab intensif.',
+        skor4: 'Selalu berdoa dengan khusyuk dan bersikap sangat santun dalam ucapan maupun tindakan tanpa perlu diingatkan.',
+        skor3: 'Sering berdoa dengan tertib dan bersikap sopan saat berinteraksi di kelas.',
+        skor2: 'Berdoa dan bersikap sopan apabila sesekali diingatkan oleh guru atau teman.',
+        skor1: 'Belum menunjukkan kekhusyukan berdoa dan masih perlu bimbingan adab belajar secara intensif.',
       },
       {
-        aspek: 'Cinta Damai & Aman (As-Salam / Al-Mu’min)',
-        indikator: 'Menjaga ucapan yang baik, tidak mengganggu teman, serta membantu menciptakan suasana kelas yang nyaman.',
-        skor4: 'Aktif menjaga kedamaian, menenangkan teman yang berselisih, dan selalu menjaga lisan.',
-        skor3: 'Menjaga ucapan dengan baik serta tidak mengganggu ketertiban kelas.',
-        skor2: 'Terkadang masih berselisih kecil namun mau segera meminta maaf.',
-        skor1: 'Sering mengganggu teman dan memerlukan pendampingan khusus dalam pengendalian diri.',
+        aspek: 'Cinta Damai & Amanah (As-Salam / Al-Mu’min)',
+        indikator: 'Menjaga ucapan yang baik, tidak mengganggu teman, serta menjaga kepercayaan dan ketertiban kelas.',
+        skor4: 'Aktif menjaga kedamaian kelas, menenangkan teman yang berselisih, dan selalu menjaga lisan serta barang milik teman.',
+        skor3: 'Menjaga ucapan dengan baik, jujur, serta tidak mengganggu ketertiban belajar.',
+        skor2: 'Terkadang masih berselisih ringan atau kurang fokus namun segera meminta maaf saat diingatkan.',
+        skor1: 'Sering mengganggu ketenangan teman dan memerlukan pendampingan khusus dalam pengendalian emosi.',
       },
       {
-        aspek: 'Kebersihan & Gotong Royong',
-        indikator: 'Menjaga kebersihan meja/kelas dan aktif bekerja sama dalam kelompok.',
-        skor4: 'Berinisiatif membersihkan kelas dan membagi peran tugas kelompok secara adil.',
-        skor3: 'Ikut menjaga kebersihan lingkungan belajar dan mengerjakan bagian tugasnya.',
-        skor2: 'Membersihkan kelas atau berdiskusi hanya ketika diminta oleh teman/guru.',
-        skor1: 'Kurang peduli pada kebersihan sekitar dan enggan bekerja sama dalam kelompok.',
+        aspek: 'Kebersihan & Gotong Royong (Al-Quddus)',
+        indikator: 'Menjaga kebersihan meja, kelas, dan alat belajar serta aktif bekerja sama dalam kelompok.',
+        skor4: 'Berinisiatif menjaga kebersihan kelas tanpa diminta dan membagi peran tugas kelompok secara adil.',
+        skor3: 'Ikut menjaga kebersihan lingkungan belajar dan menyelesaikan bagian tugas kelompoknya.',
+        skor2: 'Membersihkan kelas atau berdiskusi kelompok hanya ketika diminta oleh teman atau guru.',
+        skor1: 'Kurang peduli terhadap kebersihan sekitar dan enggan terlibat aktif dalam kerja sama kelompok.',
+      },
+      {
+        aspek: 'Kemandirian & Tanggung Jawab (Al-Aziz)',
+        indikator: 'Menunjukkan inisiatif berlatih hafalan, menyelesaikan LKPD secara jujur, dan percaya diri menyampaikan gagasan.',
+        skor4: 'Sangat mandiri menyelesaikan seluruh tugas secara jujur, tepat waktu, dan berani tampil penuh percaya diri.',
+        skor3: 'Menyelesaikan tugas secara mandiri dan berani menyampaikan pendapat apabila ditunjuk.',
+        skor2: 'Menyelesaikan sebagian tugas dan masih membutuhkan motivasi agar percaya diri dan tuntas.',
+        skor1: 'Belum menuntaskan tugas secara mandiri dan masih bergantung penuh pada bantuan guru atau teman.',
       },
     ],
     jurnalObservasiKeterangan:
-      'Guru mencatat kejadian menonjol (positif maupun perilaku yang perlu pembinaan) pada buku catatan sikap harian sebagai bahan tindak lanjut pembinaan karakter dan komunikasi dengan wali murid.',
+      'Guru mencatat setiap kejadian menonjol (perilaku teladan maupun sikap yang perlu pembinaan khusus) pada jurnal observasi harian di atas. Perhitungan Nilai Sikap = (Jumlah Skor Perolehan ÷ 16) × 100 dengan kategori: Sangat Baik/Membudaya (86–100), Baik/Mulai Berkembang (75–85), Cukup (60–74), dan Perlu Bimbingan (<60) sebagai bahan tindak lanjut pembinaan karakter bersama wali murid.',
   },
   lampiran3AsesmenFormatif: {
     pengantar:
-      'Asesmen formatif difokuskan pada keterampilan melafalkan, menghafalkan lima Asmaulhusna beserta artinya secara tartil, serta kemampuan mempraktikkan sikap meneladani Asmaulhusna dalam simulasi kehidupan sehari-hari.',
+      'Asesmen formatif merupakan penilaian proses (assessment for learning dan assessment as learning) yang difokuskan untuk memantau perkembangan keterampilan murid dalam melafalkan, menghafalkan lima Asmaulhusna beserta artinya secara tartil, mempraktikkan simulasi sikap teladan, serta menghasilkan karya poster mini. Umpan balik diberikan langsung selama kegiatan kelas agar murid dapat segera memperbaiki bacaan maupun hasil karyanya.',
     rubrikPraktik: [
       {
         kriteria: 'Ketepatan Makhraj & Tajwid Pelafalan',
-        sangatBaik: 'Melafalkan seluruh 5 Asmaulhusna dengan makhraj huruf dan harakat sangat tepat serta fasih.',
-        baik: 'Melafalkan 5 Asmaulhusna dengan benar, terdapat 1 kekeliruan ringan panjang-pendek.',
-        cukup: 'Mampu melafalkan 3–4 Asmaulhusna dengan bantuan sesekali dari guru.',
-        perluBimbingan: 'Masih kesulitan melafalkan lafaz Asmaulhusna dan membutuhkan bimbingan talqin langsung.',
+        sangatBaik: 'Melafalkan seluruh 5 Asmaulhusna dengan makhraj huruf, alif lam qamariyah/syamsiyah, dan harakat sangat fasih.',
+        baik: 'Melafalkan 5 Asmaulhusna dengan benar, hanya terdapat 1 kekeliruan ringan panjang-pendek bacaan.',
+        cukup: 'Mampu melafalkan 3–4 Asmaulhusna dengan bimbingan dan contoh suara sesekali dari guru.',
+        perluBimbingan: 'Masih kesulitan membedakan bunyi huruf dan harakat; memerlukan latihan talqin langsung bertahap.',
       },
       {
         kriteria: 'Kelancaran Hafalan Lafaz dan Arti',
-        sangatBaik: 'Hafal seluruh 5 Asmaulhusna beserta artinya dengan lancar tanpa ragu.',
-        baik: 'Hafal seluruh lafaz dan arti dengan sedikit jeda mengingat.',
-        cukup: 'Hafal 3 Asmaulhusna beserta artinya secara tepat.',
-        perluBimbingan: 'Baru hafal 1–2 Asmaulhusna, perlu pengulangan dengan kartu baca.',
+        sangatBaik: 'Hafal seluruh 5 Asmaulhusna beserta arti lengkapnya secara runtut, lancar, dan tanpa keraguan.',
+        baik: 'Hafal seluruh lafaz dan arti dengan sedikit jeda singkat untuk mengingat urutan bacaan.',
+        cukup: 'Hafal 3 Asmaulhusna beserta artinya secara tepat, sedangkan 2 lainnya masih melihat kartu kata.',
+        perluBimbingan: 'Baru hafal 1–2 Asmaulhusna, perlu pengulangan rutin menggunakan kartu flash bergambar.',
+      },
+      {
+        kriteria: 'Praktik Simulasi Akhlak & Pemecahan Kasus',
+        sangatBaik: 'Mampu menunjukkan simulasi sikap meneladani Asmaulhusna dengan ekspresif, santun, dan solusi bijak.',
+        baik: 'Mampu mempraktikkan contoh sikap sesuai kasus yang diberikan dengan runtut dan sopan.',
+        cukup: 'Mampu menjawab pertanyaan kasus secara lisan namun simulasi perannya masih perlu diarahkan.',
+        perluBimbingan: 'Belum mampu menghubungkan makna sifat Allah dengan contoh tindakan sehari-hari di kelas.',
       },
       {
         kriteria: 'Kreativitas & Kerapian Karya Poster Mini',
-        sangatBaik: 'Tulisan kaligrafi rapi, pesan akhlak sangat jelas, dan komposisi warna serasi.',
-        baik: 'Tulisan rapi, pesan akhlak sesuai tema, dan warna menarik.',
-        cukup: 'Tulisan cukup terbaca namun pesan ajakan kebaikan belum lengkap.',
-        perluBimbingan: 'Karya belum selesai atau tulisan kurang terbaca, perlu arahan langkah kerja.',
+        sangatBaik: 'Tulisan kaligrafi sangat rapi, pesan akhlak jelas dan menggugah, serta komposisi warna sangat serasi.',
+        baik: 'Tulisan rapi dan terbaca jelas, pesan akhlak sesuai tema, serta tata letak warna menarik.',
+        cukup: 'Tulisan cukup terbaca namun pesan ajakan kebaikan dan hiasan poster belum sepenuhnya tuntas.',
+        perluBimbingan: 'Karya belum selesai atau tulisan sulit terbaca sehingga memerlukan pendampingan langkah kerja.',
       },
     ],
     panduanPenilaianHarian:
-      'Nilai Formatif Keterampilan = (Total Skor Perolehan ÷ 12) × 100. Murid dinyatakan tuntas keterampilan apabila mencapai skor minimal 75 dengan kategori Baik.',
+      'Rumus Nilai Formatif Keterampilan = (Total Skor Perolehan ÷ 16) × 100. Konversi Predikat: 86–100 (Sangat Baik / Mahir), 75–85 (Baik / Cakap), 60–74 (Cukup / Layak), dan <60 (Perlu Bimbingan). Murid dinyatakan tuntas keterampilan apabila mencapai skor minimal 75 (kategori Baik/Cakap); murid di bawah 75 diberikan latihan ulang terbimbing pada pertemuan berikutnya.',
   },
   lampiran4AsesmenSumatif: {
     pengantar:
-      'Asesmen sumatif dilaksanakan pada akhir rangkaian pertemuan untuk mengukur ketercapaian seluruh Tujuan Pembelajaran secara menyeluruh melalui kisi-kisi soal, soal pilihan ganda, soal uraian HOTS, serta pedoman penskoran yang objektif.',
+      'Asesmen sumatif dilaksanakan pada akhir lingkup materi selama 35 menit untuk mengukur ketercapaian seluruh Tujuan Pembelajaran secara objektif dan komprehensif. Perangkat asesmen ini disusun secara berjenjang mulai dari level pemahaman konsep dasar (C1–C2), penerapan dalam situasi sekolah (C3), hingga penalaran tingkat tinggi atau HOTS (C4) melalui soal Pilihan Ganda dan Uraian.',
     kisiKisi: [
       {
         no: 1,
-        indikator: 'Menentukan arti Asmaulhusna Al-Malik, Al-Aziz, Al-Quddus, As-Salam, dan Al-Mu’min.',
+        indikator: 'Menyebutkan dan menentukan arti Asmaulhusna Al-Malik dan Al-Quddus dengan tepat.',
         levelKognitif: 'C1 – C2 (Memahami)',
-        bentukSoal: 'Pilihan Ganda (No. 1–3)',
+        bentukSoal: 'Pilihan Ganda (No. 1–2)',
       },
       {
         no: 2,
-        indikator: 'Mengidentifikasi contoh perilaku meneladani sifat As-Salam dan Al-Quddus di sekolah.',
+        indikator: 'Menjelaskan makna Asmaulhusna Al-Aziz sebagai sifat keperkasaan dan kemuliaan Allah Swt.',
+        levelKognitif: 'C2 (Memahami)',
+        bentukSoal: 'Pilihan Ganda (No. 3)',
+      },
+      {
+        no: 3,
+        indikator: 'Mengidentifikasi contoh perilaku nyata meneladani sifat Al-Quddus, As-Salam, dan Al-Mu’min di sekolah.',
         levelKognitif: 'C3 (Menerapkan)',
         bentukSoal: 'Pilihan Ganda (No. 4–5) & Uraian (No. 1)',
       },
       {
-        no: 3,
-        indikator: 'Menganalisis hikmah membiasakan akhlak mulia Asmaulhusna dalam kehidupan bermasyarakat.',
-        levelKognitif: 'C4 (Menganalisis)',
+        no: 4,
+        indikator: 'Menganalisis studi kasus kepemimpinan adil, pengendalian emosi, dan hikmah akhlak mulia Asmaulhusna.',
+        levelKognitif: 'C4 (Menganalisis / HOTS)',
         bentukSoal: 'Uraian HOTS (No. 2–3)',
       },
     ],
@@ -910,27 +1158,30 @@ export const DEFAULT_SD_MI_MODULE_CONTENT: GeneratedModuleContent = {
       },
     ],
     rumusNilaiAkhir:
-      'Skor PG (5 soal × 10 = 50) + Skor Uraian (3 soal × 10 = 30) = Skor Maksimal 80. Nilai Akhir = (Total Skor Perolehan ÷ 80) × 100.',
+      'Skor PG (5 soal × 10 = 50) + Skor Uraian (3 soal × 10 = 30) = Skor Maksimal 80. Nilai Akhir = (Total Skor Perolehan ÷ 80) × 100. Murid mencapai KKTP apabila memperoleh Nilai Akhir ≥ 75; nilai < 75 mengikuti program remedial dan nilai ≥ 80 berhak mengikuti pengayaan.',
   },
   lampiran5Refleksi: {
     pengantar:
-      'Refleksi dan umpan balik menjadi sarana penting bagi guru dan murid untuk mengevaluasi ketercapaian proses belajar secara jujur, bermakna, dan menyenangkan guna perbaikan pembelajaran pada pertemuan berikutnya.',
+      'Refleksi dan umpan balik merupakan bagian inti dari pembelajaran mendalam (Deep Learning) agar guru dan murid mengevaluasi pemahaman materi, pengalaman emosional selama belajar, serta sikap kolaborasi secara jujur. Hasil refleksi menjadi dasar bagi guru untuk menyesuaikan strategi pengajaran pada pertemuan selanjutnya.',
     refleksiPesertaDidik: [
-      'Bagian pelajaran mana tentang Asmaulhusna yang paling mudah kamu pahami dan paling berkesan hari ini?',
-      'Asmaulhusna manakah yang sudah berhasil kamu hafalkan beserta artinya dengan lancar?',
-      'Kebaikan nyata apa yang akan kamu biasakan di rumah dan sekolah mulai hari ini setelah mempelajari materi ini?',
-      'Apakah masih ada kata atau makna Asmaulhusna yang ingin kamu tanyakan lebih lanjut kepada guru?',
+      'Bagian pelajaran mana tentang lima Asmaulhusna yang paling mudah kamu pahami dan paling berkesan hari ini? Jelaskan alasannya!',
+      'Asmaulhusna manakah yang sudah berhasil kamu hafalkan beserta artinya dengan lancar tanpa melihat catatan?',
+      'Kegiatan apa (berdiskusi, membaca lafaz Arab, membuat poster mini, atau bermain peran) yang membuatmu paling bersemangat belajar?',
+      'Kebaikan nyata apa yang akan kamu biasakan di sekolah dan di rumah mulai hari ini sebagai wujud meneladani Asmaulhusna?',
+      'Adakah kata, cara pelafalan, atau makna sifat Allah Swt. yang masih terasa sulit dan ingin kamu tanyakan kepada guru?',
     ],
     refleksiPendidik: [
-      'Apakah seluruh murid terlibat aktif dan gembira selama mengikuti kegiatan Memahami, Mengaplikasikan, dan Refleksi?',
-      'Apakah alokasi waktu pada tiap pertemuan sudah mencukupi untuk pendampingan membaca lafaz Arab secara merata?',
-      'Murid mana saja yang sudah melampaui KKTP dan murid mana yang masih membutuhkan bimbingan remedial?',
-      'Perbaikan metode atau media apa yang perlu disiapkan pada materi pembelajaran selanjutnya?',
+      'Apakah seluruh murid terlibat aktif dan menunjukkan antusiasme selama fase Memahami, Mengaplikasikan, dan Refleksi?',
+      'Apakah alokasi waktu pada setiap tahapan kegiatan sudah proporsional untuk melatih pelafalan lafaz Arab secara merata?',
+      'Media pembelajaran dan model diskusi mana yang paling efektif membantu murid memahami makna lima Asmaulhusna?',
+      'Murid mana saja yang telah melampaui batas ketuntasan (KKTP ≥ 75) dan siapa yang membutuhkan bimbingan remedial khusus?',
+      'Perbaikan metode, alat peraga, atau pengelompokan belajar apa yang perlu disiapkan guru untuk materi pertemuan berikutnya?',
     ],
     lembarUmpanBalikTeman: [
-      'Teman kelompok saya aktif membantu menghafal dan membaca Asmaulhusna dengan sabar.',
-      'Teman saya berbicara dengan sopan dan mendengarkan pendapat anggota kelompok lain.',
-      'Kami menyelesaikan karya poster mini tepat waktu dengan pembagian tugas yang adil.',
+      'Teman kelompok saya aktif membantu menghafal dan menyimak bacaan Asmaulhusna dengan sabar.',
+      'Teman saya berbicara dengan tutur kata yang santun dan menghargai pendapat anggota kelompok lain.',
+      'Teman saya ikut berbagi tugas secara adil dan menjaga kebersihan meja saat membuat karya poster mini.',
+      'Kami menyelesaikan seluruh aktivitas kelompok tepat waktu dengan suasana yang rukun dan menyenangkan.',
     ],
   },
   lampiran6MateriLengkap: {
@@ -944,121 +1195,132 @@ export const DEFAULT_SD_MI_MODULE_CONTENT: GeneratedModuleContent = {
         'Dan Allah memiliki Asmaulhusna (nama-nama yang terbaik), maka bermohonlah kepada-Nya dengan menyebut Asmaulhusna itu dan tinggalkanlah orang-orang yang menyalahartikan nama-nama-Nya. Mereka kelak akan mendapat balasan terhadap apa yang telah mereka kerjakan.',
     },
     uraianMendalam: [
-      'Asmaulhusna berasal dari dua kata bahasa Arab, yaitu Al-Asma (nama-nama) dan Al-Husna (yang baik dan indah). Jadi, Asmaulhusna adalah nama-nama Allah Swt. yang paling baik, indah, dan agung yang mencerminkan kesempurnaan sifat-sifat-Nya. Mengenal Asmaulhusna merupakan fondasi utama dalam akidah Islam karena menumbuhkan rasa cinta, harap, takut, dan ketergantungan hanya kepada Allah Swt.',
-      'Pertama, Al-Malik (المَلِكُ) berarti Allah Swt. Maha Raja yang menguasai seluruh alam semesta secara mutlak. Manusia hanya diberi amanah sementara di bumi, sehingga tidak boleh bersikap sombong atau sewenang-wenang. Kedua, Al-Aziz (العَزِيْزُ) berarti Maha Mulia dan Maha Perkasa; murid meneladaninya dengan bersikap tangguh, mandiri, percaya diri, dan menjaga kehormatan diri dari perbuatan dosa.',
-      'Ketiga, Al-Quddus (القُدُّوْسُ) berarti Allah Swt. Maha Suci dari segala cacat dan kekurangan. Keteladanan murid tampak dari menjaga kesucian hati dari iri dengki serta menjaga kebersihan badan, pakaian, kelas, dan tempat ibadah. Keempat, As-Salam (السَّلَامُ) berarti Maha Pemberi Keselamatan dan Kedamaian, dan kelima, Al-Mu’min (المُؤْمِنُ) berarti Maha Pemberi Keamanan sehingga murid wajib menjaga lisan dan tangannya agar tidak menyakiti siapa pun.',
+      'Asmaulhusna berasal dari dua kata bahasa Arab, yaitu Al-Asma (nama-nama) dan Al-Husna (yang baik, indah, dan sempurna). Secara istilah, Asmaulhusna adalah nama-nama Allah Swt. yang paling agung dan indah yang mencerminkan kesempurnaan sifat ketuhanan-Nya. Mengenal Asmaulhusna merupakan fondasi utama akidah Islam sebagaimana diperintahkan dalam Q.S. Al-A’raf ayat 180 agar umat Islam berdoa dengan menyebut nama-nama terbaik Allah dan meyakini keesaan-Nya dalam kehidupan sehari-hari.',
+      'Pertama, Al-Malik (المَلِكُ) berarti Allah Swt. Maha Raja yang menguasai, mengatur, dan memelihara seluruh alam semesta secara mutlak. Manusia hanya diberi amanah sementara oleh Allah, sehingga tidak pantas bersikap sombong atau sewenang-wenang ketika menjadi ketua kelas atau pemimpin kelompok. Kedua, Al-Aziz (العَزِيْزُ) berarti Maha Mulia dan Maha Perkasa; murid meneladaninya dengan bersikap tangguh, mandiri dalam belajar, menjaga kehormatan diri dari perbuatan curang, dan mampu mengendalikan amarah.',
+      'Ketiga, Al-Quddus (القُدُّوْسُ) berarti Allah Swt. Maha Suci dari segala kekurangan, cela, dan sifat yang tidak layak bagi keagungan-Nya. Keteladanan murid terhadap Al-Quddus diwujudkan dengan menyucikan hati dari iri dengki serta menjaga kebersihan badan, pakaian seragam, ruang kelas, dan tempat ibadah sebelum berwudu serta salat. Keempat, As-Salam (السَّلَامُ) bermakna Allah Maha Pemberi Keselamatan dan Kedamaian bagi seluruh makhluk-Nya.',
+      'Kelima, Al-Mu’min (المُؤْمِنُ) berarti Allah Swt. Maha Pemberi Rasa Aman dan Ketenteraman di dalam hati hamba-hamba-Nya. Ketika lima sifat agung ini dihayati bersama, murid terdorong menebarkan salam, menjauhi perilaku perundungan (bullying), menjaga amanah teman, serta menjadikan lingkungan sekolah dan keluarga terasa damai, bersih, dan penuh kasih sayang.',
     ],
     tajwidAtauKonsepKunci: [
-      'Al-Malik (Alif Lam Qamariyah): Huruf Lam dibaca jelas karena bertemu huruf Mim.',
-      'Al-Quddus (Alif Lam Qamariyah & Mad Arid Lissukun jika waqaf): Huruf Qaf dan Dal bertasydid dibaca mantap dan ditekan.',
-      'As-Salam (Alif Lam Syamsiyah): Huruf Lam tidak dibaca jelas, melainkan melebur langsung ke huruf Sin yang bertasydid.',
-      'Al-Mu’min (Hamzah Sukun): Bunyi hamzah mati setelah huruf Mim dibaca tegas tanpa memantul (bukan qalqalah).',
+      'Al-Malik (المَلِكُ — Alif Lam Qamariyah): Huruf Lam mati dibaca jelas karena bertemu huruf Mim berharakat fathah.',
+      'Al-Aziz (العَزِيْزُ — Alif Lam Qamariyah & Mad Thabi‘i): Lam dibaca jelas dan huruf Zai berharakat kasrah bertemu Ya sukun dibaca panjang 2 harakat.',
+      'Al-Quddus (القُدُّوْسُ — Tasydid & Mad Arid Lissukun): Huruf Dal bertasydid ditekan mantap; saat waqaf dibaca panjang 2–6 harakat.',
+      'As-Salam (السَّلَامُ — Alif Lam Syamsiyah): Huruf Lam tidak dilafalkan, melainkan langsung melebur ke huruf Sin yang bertasydid.',
+      'Al-Mu’min (المُؤْمِنُ — Hamzah Sukun): Bunyi hamzah mati setelah huruf Mim berharakat dammah dibaca tegas tanpa memantul.',
     ],
     implementasiKehidupan: [
-      'Menjadi pemimpin atau ketua kelompok yang adil, rendah hati, dan bertanggung jawab (teladan Al-Malik).',
-      'Berani membela kebenaran, sabar menahan amarah, dan tidak mudah putus asa dalam belajar (teladan Al-Aziz).',
-      'Membiasakan berwudu dengan sempurna, membuang sampah pada tempatnya, dan menjaga kebersihan masjid/musala (teladan Al-Quddus).',
-      'Menebarkan salam, ramah kepada sesama, dan mendamaikan teman yang berselisih (teladan As-Salam).',
-      'Bersikap jujur, menjaga rahasia/barang titipan teman, dan menghindari perundungan di sekolah (teladan Al-Mu’min).',
+      'Menjalankan peran sebagai ketua kelas atau anggota piket secara adil, rendah hati, dan penuh amanah (teladan Al-Malik).',
+      'Berani membela kebenaran dengan santun, sabar menahan emosi saat diejek, dan tidak mudah putus asa dalam belajar (teladan Al-Aziz).',
+      'Membiasakan berwudu dengan tertib, membuang sampah pada tempatnya, serta menjaga kebersihan meja dan musala sekolah (teladan Al-Quddus).',
+      'Menebarkan salam saat bertemu guru dan teman, bertutur kata lembut, serta mendamaikan teman yang berselisih (teladan As-Salam).',
+      'Menjaga lisan dan tangan agar tidak menyakiti siapa pun, menjaga barang titipan teman, serta menolak segala bentuk perundungan (teladan Al-Mu’min).',
+      'Berdoa menyebut Asmaulhusna sebelum memulai aktivitas belajar dan sebelum tidur bersama keluarga di rumah.',
     ],
   },
   lampiran7MediaDigital: {
     pengantar:
-      'Pemanfaatan media digital dirancang untuk mendukung pembelajaran mendalam (Deep Learning) secara visual, auditori, dan interaktif agar murid SD/MI lebih cepat menghafal dan menghayati makna Asmaulhusna.',
+      'Pemanfaatan media digital dalam modul ajar ini menerapkan kerangka TPACK (Technological Pedagogical Content Knowledge) untuk mendukung pembelajaran mendalam (Deep Learning) secara visual, auditori, dan kinestetik. Integrasi media dipilih secara terkurasi agar murid SD/MI lebih cepat menghafal lafaz Arab, memahami makna secara konkret, dan berpartisipasi aktif dalam evaluasi interaktif kelas.',
     daftarMedia: [
       {
         namaMedia: 'Audio Murottal & Lagu Edukasi Asmaulhusna',
         jenis: 'Media Audio / Video',
-        kegunaanDalamKelas: 'Membantu murid menirukan pelafalan Asmaulhusna dengan makhraj yang tepat dan irama yang gembira.',
+        kegunaanDalamKelas:
+          'Memberikan model pelafalan makhraj, panjang-pendek harakat, serta irama lagu edukasi agar murid bersemangat menghafal lima Asmaulhusna secara klasikal.',
         tautanAtauSumber: 'Platform Rumah Belajar / Video Edukasi PAI SD/MI Terverifikasi',
       },
       {
         namaMedia: 'Kartu Flash Digital & Poster Interaktif (Canva)',
         jenis: 'Media Visual Grafis',
-        kegunaanDalamKelas: 'Menampilkan lafaz Arab, arti, serta ilustrasi perilaku terpuji untuk permainan mencocokkan kartu.',
+        kegunaanDalamKelas:
+          'Menampilkan tulisan Arab berharakat besar, arti kata, dan ilustrasi contoh perilaku teladan untuk permainan tebak pasangan dalam diskusi kelompok.',
         tautanAtauSumber: 'Slide Presentasi Guru & Galeri Poster Kelas',
       },
       {
         namaMedia: 'Al-Qur’an Digital Kemenag RI',
         jenis: 'Aplikasi / Web Referensi',
-        kegunaanDalamKelas: 'Menampilkan Q.S. Al-A’raf ayat 180 beserta terjemahan resmi dan tafsir ringkas Kementerian Agama.',
+        kegunaanDalamKelas:
+          'Menayangkan teks Q.S. Al-A’raf ayat 180 beserta terjemahan resmi dan tafsir ringkas Kementerian Agama RI sebagai rujukan dalil kelas.',
         tautanAtauSumber: 'https://quran.kemenag.go.id',
       },
       {
-        namaMedia: 'Kuis Interaktif Kelas (Wordwall / Quizizz)',
+        namaMedia: 'Media Pembelajaran Interaktif & Kuis Gamifikasi',
         jenis: 'Evaluasi Gamifikasi',
-        kegunaanDalamKelas: 'Menguji pemahaman arti dan contoh sikap Asmaulhusna secara menyenangkan di akhir pembelajaran.',
-        tautanAtauSumber: 'Tautan Kuis Buatan Guru pada Proyektor / Gawai Kelas',
+        kegunaanDalamKelas:
+          'Menyajikan materi interaktif terhubung dengan modul ajar, simulasi kartu kasus, dan kuis cepat untuk mengecek penguasaan murid secara langsung.',
+        tautanAtauSumber: 'Portal Media Interaktif Terintegrasi pada Aplikasi Modul Ajar',
       },
     ],
     panduanPemanfaatanAman:
-      'Guru mendampingi penuh penggunaan perangkat digital di kelas, memastikan konten bebas iklan negatif, serta menyeimbangkan aktivitas layar dengan interaksi langsung, hafalan lisan, dan karya manual di atas kertas.',
+      'Guru mendampingi penuh penggunaan perangkat digital (proyektor, laptop, atau gawai murid), memastikan seluruh materi dan tautan bebas iklan maupun konten yang tidak pantas untuk anak. Durasi tatap layar dibatasi maksimal 20–30% jam pelajaran agar tetap seimbang dengan aktivitas hafalan lisan langsung, diskusi tatap muka, dan pembuatan karya poster manual. Sebagai antisipasi kendala jaringan listrik/internet, guru menyiapkan kartu flash cetak dan salinan audio luring.',
   },
   lampiran8Lkpd: {
     judulLkpd: 'Lembar Kerja Peserta Didik (LKPD): Meneladani Kemuliaan Lima Asmaulhusna',
     pengantar:
-      'LKPD ini disusun berbasis pembelajaran aktif agar murid mampu memahami lafaz dan arti lima Asmaulhusna sekaligus menghubungkannya dengan sikap nyata di sekolah dan di rumah.',
+      'Lembar Kerja Peserta Didik (LKPD) ini disusun berbasis pembelajaran aktif untuk membantu murid kelas SD/MI memahami lafaz, arti, serta penerapan lima Asmaulhusna (Al-Malik, Al-Aziz, Al-Quddus, As-Salam, Al-Mu’min). Murid diajak berpikir kritis melalui analisis kasus nyata di lingkungan sekolah dan berkolaborasi merancang karya ajakan kebaikan.',
     petunjukBelajar: [
-      'Awali kegiatan belajar dengan membaca Basmalah dan doa memohon ilmu yang bermanfaat.',
-      'Tulislah identitas nama, kelas, dan nama kelompokmu pada kotak yang telah disediakan.',
-      'Bacalah setiap instruksi tugas secara teliti dan diskusikan bersama anggota kelompok dengan santun.',
-      'Kerjakan bagian tugas mandiri dengan jujur, rapi, dan penuh tanggung jawab.',
+      'Awali seluruh kegiatan belajar dengan membaca Basmalah dan doa memohon ilmu yang bermanfaat.',
+      'Tuliskan identitas nama lengkap, kelas, dan nama anggota kelompokmu pada tabel yang tersedia dengan rapi.',
+      'Bacalah setiap instruksi tugas dengan teliti dan pahami maksud soal sebelum mulai menulis jawaban.',
+      'Berdiskusilah secara santun, saling mendengarkan pendapat teman, dan berbagi peran tugas secara adil.',
+      'Kerjakan bagian tugas mandiri dengan jujur, rapi, serta kumpulkan tepat waktu kepada guru untuk diperiksa.',
     ],
     tugasPerPertemuan: [
       {
         nomor: 1,
         judulAktivitas: 'Pertemuan 1 — Mencocokkan Lafaz, Arti, dan Sikap Teladan',
-        instruksi: 'Pasangkan dan jelaskan arti dari lima Asmaulhusna berikut serta tuliskan satu contoh perbuatan baiknya!',
+        instruksi: 'Pasangkan dan jelaskan arti dari lima Asmaulhusna berikut serta tuliskan satu contoh perbuatan nyata yang sesuai di sekolah atau rumah!',
         daftarSoal: [
-          'اَلْمَلِكُ (Al-Malik) artinya .............................. | Contoh sikap: ..............................',
-          'اَلْعَزِيْزُ (Al-Aziz) artinya .............................. | Contoh sikap: ..............................',
-          'اَلْقُدُّوْسُ (Al-Quddus) artinya .............................. | Contoh sikap: ..............................',
-          'اَلسَّلَامُ (As-Salam) artinya .............................. | Contoh sikap: ..............................',
-          'اَلْمُؤْمِنُ (Al-Mu’min) artinya .............................. | Contoh sikap: ..............................',
+          'اَلْمَلِكُ (Al-Malik) artinya .............................. | Contoh sikap teladan: ..............................',
+          'اَلْعَزِيْزُ (Al-Aziz) artinya .............................. | Contoh sikap teladan: ..............................',
+          'اَلْقُدُّوْسُ (Al-Quddus) artinya .............................. | Contoh sikap teladan: ..............................',
+          'اَلسَّلَامُ (As-Salam) artinya .............................. | Contoh sikap teladan: ..............................',
+          'اَلْمُؤْمِنُ (Al-Mu’min) artinya .............................. | Contoh sikap teladan: ..............................',
         ],
-        catatanJawaban: 'Tuliskan jawaban rapi atau susun dalam tabel kerja kelompok di buku tugas PAI.',
+        catatanJawaban: 'Tuliskan jawaban dengan jelas dan rapi pada kotak ruang jawaban di bawah atau di buku tugas PAI.',
       },
       {
         nomor: 2,
-        judulAktivitas: 'Pertemuan 2 — Studi Kasus & Rancangan Poster Akhlak Mulia',
-        instruksi: 'Diskusikan permasalahan berikut bersama kelompokmu lalu buatlah poster mini ajakan berakhlak mulia!',
+        judulAktivitas: 'Pertemuan 2 — Studi Kasus Kelas & Rancangan Poster Akhlak Mulia',
+        instruksi: 'Diskusikan permasalahan berikut bersama kelompokmu lalu rancanglah poster mini ajakan berakhlak mulia!',
         daftarSoal: [
-          'Kasus 1: Di sudut kelas terdapat sampah kertas berserakan dan tidak ada yang mau mengambilnya. Asmaulhusna apa yang seharusnya kita teladani dan tindakan nyata apa yang kamu lakukan?',
-          'Kasus 2: Dua temanmu bertengkar karena berebut alat tulis saat jam istirahat. Bagaimana cara mendamaikan mereka sesuai teladan As-Salam dan Al-Mu’min?',
-          'Proyek Mini: Buatlah 1 kalimat ajakan kebaikan (slogan Islami) dan hiaslah dengan kaligrafi sederhana Asmaulhusna pilihan kelompokmu!',
+          'Kasus 1: Di sudut kelas terdapat sampah kertas berserakan dan meja berantakan, tetapi belum ada yang membersihkannya. Asmaulhusna apa yang harus kita teladani dan tindakan nyata apa yang kamu lakukan?',
+          'Kasus 2: Dua temanmu bertengkar karena berebut alat tulis saat jam istirahat hingga menimbulkan suasana tidak nyaman. Bagaimana cara mendamaikan mereka sesuai teladan As-Salam dan Al-Mu’min?',
+          'Kasus 3: Bagaimana sikap seorang ketua kelompok yang meneladani sifat Al-Malik dan Al-Aziz ketika ada anggota kelompok yang kesulitan membaca?',
+          'Proyek Mini: Tuliskan 1 slogan kalimat ajakan kebaikan dan hiaslah dengan kaligrafi sederhana Asmaulhusna pilihan kelompokmu!',
         ],
-        catatanJawaban: 'Hasil poster mini dipresentasikan pada sesi Gallery Walk dan dinilai menggunakan rubrik produk.',
+        catatanJawaban: 'Hasil rancangan slogan dan poster mini dipresentasikan pada sesi Gallery Walk dan dinilai dengan rubrik karya.',
       },
     ],
     rubrikPenilaianLkpd:
-      'Ketepatan Isi & Pemahaman Konsep (40%), Kerapian & Kejelasan Tulisan/Karya (30%), Kerja Sama & Sikap Jujur Saat Mengerjakan (30%).',
+      'Ketepatan Isi & Pemahaman Konsep (40%): ketepatan arti 5 Asmaulhusna dan solusi studi kasus; Kerapian & Kejelasan Tulisan/Karya (30%): kelengkapan tulisan berharakat dan estetika slogan; Kerja Sama & Kejujuran (30%): kontribusi aktif kelompok serta kejujuran mengerjakan bagian mandiri. Nilai Akhir = Total Skor 0–100 (KKTP ≥ 75).',
   },
   lampiran9PengayaanRemedial: {
     pengantar:
-      'Program pengayaan dan remedial dilaksanakan sebagai bentuk layanan pembelajaran berdiferensiasi setelah guru menganalisis hasil asesmen formatif dan sumatif murid agar seluruh peserta didik mencapai kompetensi optimal sesuai kemampuan masing-masing.',
+      'Program pengayaan dan remedial merupakan layanan tindak lanjut pembelajaran berdiferensiasi setelah guru menganalisis hasil asesmen formatif, LKPD, dan evaluasi sumatif. Layanan ini menjamin murid yang belum tuntas memperoleh pendampingan terarah sesuai kesulitannya, sementara murid yang telah melampaui KKTP mendapat pengayaan bermakna guna mengoptimalkan potensinya.',
     programPengayaan: {
       sasaran: 'Murid yang telah mencapai atau melampaui Kriteria Ketercapaian Tujuan Pembelajaran (nilai ≥ 80).',
-      tujuan: 'Memperluas wawasan keagamaan, hafalan dalil naqli, serta mengasah kepemimpinan dan keteladanan akhlak di kelas.',
+      tujuan: 'Memperluas wawasan keagamaan, hafalan dalil naqli, kreativitas literasi Islami, serta melatih kepemimpinan dan keteladanan akhlak di kelas.',
       kegiatan: [
-        'Menghafalkan Q.S. Al-A’raf ayat 180 beserta terjemahannya dengan bacaan tartil.',
-        'Membuat buku saku mini berisi 10 Asmaulhusna tambahan beserta gambar ilustrasi akhlak mulia.',
-        'Bertindak sebagai tutor sebaya membantu teman yang masih berlatih melafalkan huruf Arab Asmaulhusna.',
-        'Menuliskan catatan jurnal kebaikan harian selama satu pekan di rumah.',
+        'Menghafalkan Q.S. Al-A’raf ayat 180 beserta terjemahannya dengan bacaan tartil dan fasih.',
+        'Membuat buku saku mini berisi 10 Asmaulhusna tambahan lengkap dengan tulisan Arab, arti, dan gambar ilustrasi akhlak mulia.',
+        'Bertindak sebagai tutor sebaya mendampingi teman sekelompok yang masih berlatih melafalkan huruf Arab Asmaulhusna.',
+        'Menuliskan catatan jurnal pembiasaan kebaikan harian selama satu pekan di rumah bersama orang tua.',
+        'Menyajikan cerita singkat inspiratif tentang keteladanan anak saleh pada kegiatan pembiasaan pagi kelas.',
       ],
       pelaksanaan:
-        'Dilaksanakan pada waktu khusus atau penugasan mandiri terstruktur di luar jam inti tanpa membebani murid, disertai apresiasi bintang prestasi pada buku penghubung.',
+        'Dilaksanakan melalui penugasan mandiri terstruktur atau proyek literasi pada waktu khusus tanpa membebani murid, disertai apresiasi bintang prestasi dan sertifikat penghargaan kelas.',
     },
     programRemedial: {
       sasaran: 'Murid yang belum mencapai Kriteria Ketercapaian Tujuan Pembelajaran (nilai < 75).',
-      tujuan: 'Membantu murid menguasai kompetensi dasar pelafalan, arti lima Asmaulhusna, dan contoh perilaku sederhananya.',
+      tujuan: 'Membantu murid menuntaskan kompetensi inti berupa pelafalan, penguasaan arti lima Asmaulhusna, serta identifikasi contoh perilaku sederhananya.',
       kegiatan: [
-        'Bimbingan individual atau kelompok kecil (3–5 murid) dengan metode talqin pelafalan perlahan.',
-        'Permainan kartu bergambar pasangan lafaz Arab dan arti Bahasa Indonesia.',
-        'Latihan menjawab ulang soal evaluasi dengan penyederhanaan kalimat dan pendampingan langkah demi langkah.',
-        'Pemberian umpan balik langsung dan motivasi positif atas setiap kemajuan kecil murid.',
+        'Bimbingan individual atau kelompok kecil (3–5 murid) dengan metode talqin pelafalan perlahan huruf demi huruf.',
+        'Permainan kartu bergambar untuk memasangkan lafaz Arab Asmaulhusna dengan arti Bahasa Indonesia secara bertahap.',
+        'Menghubungkan contoh gambar perilaku baik sehari-hari dengan sifat Al-Malik, Al-Aziz, Al-Quddus, As-Salam, dan Al-Mu’min.',
+        'Latihan menjawab ulang soal evaluasi inti menggunakan kalimat petunjuk yang disederhanakan dan pendampingan langkah demi langkah.',
+        'Pemberian umpan balik positif serta penguatan motivasi atas setiap kemajuan kecil yang dicapai murid.',
       ],
       pelaksanaan:
-        'Dilaksanakan setelah jam pelajaran atau pada sesi penguatan khusus hingga murid mampu melafalkan dan memahami arti lima Asmaulhusna minimal dengan kategori Cukup/Baik.',
+        'Dilaksanakan di luar jam pelajaran inti atau pada sesi bimbingan khusus terprogram selama 20–30 menit hingga murid mampu melafalkan dan memahami arti lima Asmaulhusna minimal pada kategori Cakap (nilai ≥ 75).',
     },
     kolomRekap: ['No', 'Nama Murid', 'Nilai Awal', 'Jenis Layanan (Remedial/Pengayaan)', 'Bentuk Kegiatan', 'Nilai Akhir & Ket.'],
   },
@@ -1073,6 +1335,7 @@ export const DEFAULT_SD_MI_MODULE_CONTENT: GeneratedModuleContent = {
       { istilah: 'Dalil Naqli', penjelasan: 'Landasan hukum atau keterangan ajaran Islam yang bersumber langsung dari Al-Qur’an dan Hadis Nabi Muhammad saw.' },
       { istilah: 'Tartil', penjelasan: 'Membaca Al-Qur’an secara perlahan, jelas, dan tepat sesuai kaidah ilmu tajwid serta makhraj huruf.' },
       { istilah: 'Deep Learning', penjelasan: 'Pendekatan pembelajaran mendalam yang memadukan kesadaran penuh (mindful), kebermaknaan (meaningful), dan kegembiraan (joyful).' },
+      { istilah: 'Alur Tujuan Pembelajaran (ATP)', penjelasan: 'Rangkaian tujuan pembelajaran yang tersusun secara sistematis dan logis dari awal hingga akhir fase/pertemuan.' },
       { istilah: 'KKTP', penjelasan: 'Kriteria Ketercapaian Tujuan Pembelajaran sebagai tolok ukur ketercapaian kompetensi murid pada Kurikulum Merdeka.' },
     ],
     daftarPustaka: [
@@ -1319,18 +1582,39 @@ export function buildSubjectAwareModuleTemplate(input: ModuleFormInput): Generat
       {
         nomor: 3,
         judulAktivitas: 'Pertemuan 3 — Simulasi Peran & Komitmen Harian Murid',
-        instruksi: 'Tuliskan hasil refleksi praktik bermain peran dan komitmen akhlakmu selama sepekan!',
+        instruksi: 'Tuliskan hasil refleksi praktik bermain peran dan komitmen akhlakmu selama sepekan secara jujur!',
         daftarSoal: [
-          'Peran akhlak Asmaulhusna apa yang paling berkesan saat dipraktikkan bersama kelompokmu?',
+          'Peran akhlak Asmaulhusna apa yang paling berkesan saat dipraktikkan bersama kelompokmu? Jelaskan alasannya!',
           'Tuliskan 3 kebiasaan baik di sekolah dan rumah yang menunjukkan keteladanan sifat Al-Quddus dan As-Salam!',
-          'Berikan penilaian jujur atas kerja sama kelompokmu hari ini!',
+          'Bagaimana sikapmu apabila melihat teman yang belum lancar menghafalkan Asmaulhusna?',
+          'Berikan penilaian jujur atas kekompakan dan kerja sama kelompokmu hari ini!',
         ],
-        catatanJawaban: 'Serahkan lembar catatan komitmen kepada guru untuk dipantau bersama orang tua.',
+        catatanJawaban: 'Serahkan lembar catatan komitmen kepada guru dan mintalah paraf orang tua sebagai pemantauan pembiasaan di rumah.',
       },
     ].slice(0, meetingCount);
 
+    const resolvedTp = parseModuleLines(
+      input.tujuanPembelajaran,
+      DEFAULT_SD_MI_MODULE_CONTENT.desainPembelajaran.tujuanPembelajaran,
+    );
+    const resolvedAtp = parseModuleLines(
+      input.alurTujuanPembelajaran,
+      getSuggestedAtpList(
+        input.mapel,
+        input.fase,
+        input.kelas,
+        input.semester,
+        meetingCount,
+        input.materiPokok,
+      ),
+    );
     const content: GeneratedModuleContent = {
       ...DEFAULT_SD_MI_MODULE_CONTENT,
+      desainPembelajaran: {
+        ...DEFAULT_SD_MI_MODULE_CONTENT.desainPembelajaran,
+        tujuanPembelajaran: resolvedTp,
+        alurTujuanPembelajaran: resolvedAtp,
+      },
       pengalamanBelajar: { pertemuanList: mergedMeetings },
       lampiran8Lkpd: {
         ...DEFAULT_SD_MI_MODULE_CONTENT.lampiran8Lkpd,
@@ -1343,17 +1627,29 @@ export function buildSubjectAwareModuleTemplate(input: ModuleFormInput): Generat
     };
   }
 
+  const suggestedTpList = getSuggestedTujuanPembelajaranList(
+    input.mapel,
+    input.kelas,
+    input.materiPokok,
+    input.jenjang,
+  );
+  const resolvedTpList = parseModuleLines(input.tujuanPembelajaran, suggestedTpList);
+  const suggestedAtpList = getSuggestedAtpList(
+    input.mapel,
+    input.fase,
+    input.kelas,
+    input.semester,
+    meetingCount,
+    input.materiPokok,
+  );
+  const resolvedAtpList = parseModuleLines(input.alurTujuanPembelajaran, suggestedAtpList);
+
   if (profile.key === 'bahasa-arab') {
     const ar = buildArabicTopicAssets(input.materiPokok, input.kelas);
     const content: GeneratedModuleContent = {
       desainPembelajaran: {
-        tujuanPembelajaran: [
-          `Murid dapat menyimak (istima’) dan menirukan pelafalan kosakata (mufradat) berharakat tentang "${input.materiPokok}" dengan makhraj yang benar.`,
-          `Murid dapat menghafalkan serta menyebutkan arti kosakata kunci Bahasa Arab terkait "${input.materiPokok}" secara tepat.`,
-          `Murid dapat mempraktikkan percakapan (kalam/hiwar) sederhana berpasangan secara santun dan percaya diri.`,
-          `Murid dapat membaca nyaring (qira’ah) kalimat pendek berbahasa Arab berharakat dengan intonasi yang tepat.`,
-          `Murid dapat menyalin, melengkapi, dan merangkai kata/kalimat Bahasa Arab sederhana (kitabah) tentang "${input.materiPokok}".`,
-        ],
+        tujuanPembelajaran: resolvedTpList,
+        alurTujuanPembelajaran: resolvedAtpList,
         pemahamanBermakna: `Menguasai kosakata dan ungkapan komunikatif Bahasa Arab pada topik "${input.materiPokok}" membiasakan murid ${input.kelas} MI berkomunikasi secara santun, mencintai bahasa Al-Qur’an, serta terampil dalam keterampilan Istima’, Kalam, Qira’ah, dan Kitabah.`,
         pertanyaanPemantik: [
           `Kosakata Bahasa Arab apa saja yang pernah kamu dengar terkait topik "${input.materiPokok}"?`,
@@ -1450,126 +1746,151 @@ export function buildSubjectAwareModuleTemplate(input: ModuleFormInput): Generat
         sumatif: `Tes tertulis (Pilihan Ganda mufradat/hiwar/qira’ah dan Uraian menulis kalimat Arab sederhana) serta penilaian karya kartu kosakata.`,
       },
       lampiran1Diagnostik: {
-        pengantar: `Asesmen diagnostik dilaksanakan pada awal pembelajaran Bahasa Arab ${input.kelas} MI untuk memetakan kemampuan dasar membaca huruf hijaiyah berharakat, kepekaan menyimak bunyi Arab, dan kesiapan belajar murid pada topik "${input.materiPokok}".`,
+        pengantar: `Asesmen diagnostik dilaksanakan selama 15 menit pada awal pembelajaran Bahasa Arab ${input.kelas} MI untuk memetakan kemampuan dasar mengenal huruf hijaiyah berharakat, kepekaan menyimak bunyi ujaran Arab, gaya belajar murid, serta kesiapan awal pada topik "${input.materiPokok}". Hasil asesmen menjadi dasar penentuan pasangan dialog dan pendampingan baca-tulis Arab berdiferensiasi.`,
         instrumenNonKognitif: [
-          'Apakah kamu merasa senang dan bersemangat saat belajar Bahasa Arab hari ini?',
-          'Kegiatan belajar Bahasa Arab mana yang paling kamu sukai? (Menyanyi kosakata, bermain kartu kata, atau praktik dialog berpasangan)',
-          'Apakah kamu sudah terbiasa membaca Iqra’/Al-Qur’an atau tulisan Arab berharakat di rumah?',
-          'Siapa teman yang paling nyaman diajak berlatih percakapan (hiwar) di kelas?',
+          'Apakah kamu merasa senang dan bersemangat saat belajar Bahasa Arab hari ini? (Sangat Senang / Tenang / Perlu Semangat)',
+          'Kegiatan belajar Bahasa Arab mana yang paling kamu sukai? (Menyanyi kosakata, permainan kartu kata bergambar, menyimak audio, atau praktik dialog berpasangan)',
+          'Apakah kamu sudah terbiasa membaca Iqra’, Al-Qur’an, atau tulisan Arab berharakat di rumah bersama orang tua?',
+          'Bagian mana yang paling menantang bagimu: melafalkan kata Arab, menghafal artinya, atau menulis dari kanan ke kiri?',
+          'Siapa teman di kelas yang paling nyaman diajak berlatih percakapan (hiwar) secara berpasangan?',
         ],
         instrumenKognitif: [
-          `Sebutkan 2 kosakata Bahasa Arab yang sudah kamu ketahui terkait topik "${input.materiPokok}"!`,
-          'Bacalah lafaz berharakat berikut dengan pelan: أَهْلًا وَسَهْلًا – اِسْمِيْ – مَدْرَسَةٌ. Apakah huruf dan harakatnya terbaca jelas?',
-          'Tuliskan kembali kata "كِتَابٌ" (kitābun) dengan harakat yang lengkap dan rapi!',
-          'Jika temanmu menyapa dengan "صَبَاحُ الْخَيْرِ" (Ṣabāḥul-khair), bagaimana balasan yang tepat?',
+          `Sebutkan 2–3 kosakata (mufradat) Bahasa Arab yang sudah kamu ketahui terkait topik "${input.materiPokok}"!`,
+          'Bacalah lafaz berharakat berikut secara perlahan: أَهْلًا وَسَهْلًا – اِسْمِيْ – مَدْرَسَةٌ – كِتَابٌ. Apakah seluruh huruf dan harakatnya terbaca jelas?',
+          'Tuliskan kembali kata "كِتَابٌ" (kitābun) dan "قَلَمٌ" (qalamun) dari arah kanan ke kiri dengan harakat lengkap dan rapi!',
+          'Jika temanmu menyapa dengan ucapan "صَبَاحُ الْخَيْرِ" (Ṣabāḥul-khair) pada pagi hari, bagaimana ungkapan jawaban yang tepat?',
+          'Sebutkan perbedaan fungsi harakat fathah (ـَ), kasrah (ـِ), dan dammah (ـُ) saat melafalkan kosakata Arab!',
         ],
         tindakLanjutPemetaan:
-          'Murid yang masih membutuhkan bimbingan membaca huruf hijaiyah bersambung didampingi dengan kartu baca bertahap dan tutor sebaya. Murid yang sudah lancar diarahkan memimpin praktik hiwar serta pengayaan menyusun kalimat.',
+          'Berdasarkan hasil asesmen diagnostik, guru mengelompokkan layanan pendampingan menjadi tiga tingkat kesiapan: (1) Murid yang masih membutuhkan bimbingan membaca huruf hijaiyah bersambung dibantu dengan kartu baca bertahap dan latihan menebalkan huruf; (2) Murid dengan kesiapan sedang dilatih menyimak audio dan mencocokkan mufradat bergambar bersama pasangan; (3) Murid yang sudah mahir diarahkan menjadi tutor sebaya serta memperoleh pengayaan menyusun kalimat dialog sederhana.',
       },
       lampiran2PenilaianSikap: {
-        pengantar: `Penilaian non-tes dilakukan melalui observasi sikap religius, kesantunan berkomunikasi, dan kerja sama murid selama pembelajaran Bahasa Arab MI (${input.kelas} Semester ${input.semester}).`,
+        pengantar: `Penilaian non-tes dilakukan melalui observasi langsung terhadap sikap religius, kesantunan berbahasa, keberanian berkomunikasi, dan kerja sama murid selama pembelajaran Bahasa Arab MI (${input.kelas} Semester ${input.semester}). Rubrik ini selaras dengan Dimensi Profil Lulusan dan Profil Pelajar Rahmatan lil Alamin (Ta’addub, Tasamuh, Qudwah).`,
         aspekSikap: [
           {
             aspek: 'Adab & Antusiasme Berdoa (Ta’addub)',
             indikator: 'Menjawab salam Bahasa Arab dengan santun serta berdoa sebelum dan sesudah belajar dengan khusyuk.',
-            skor4: 'Selalu menjawab salam Arab, berdoa khusyuk, dan bersikap sangat santun kepada guru serta teman.',
-            skor3: 'Sering berdoa tertib dan menyapa dengan sopan saat pembelajaran berlangsung.',
-            skor2: 'Menjawab salam atau berdoa dengan tertib setelah sesekali diingatkan guru.',
-            skor1: 'Belum menunjukkan kekhusyukan berdoa dan perlu bimbingan adab belajar.',
+            skor4: 'Selalu menjawab salam Arab, berdoa khusyuk, dan bersikap sangat santun kepada guru serta teman tanpa diingatkan.',
+            skor3: 'Sering berdoa tertib dan menyapa dengan sopan selama kegiatan pembelajaran berlangsung.',
+            skor2: 'Menjawab salam atau berdoa dengan tertib setelah sesekali diingatkan oleh guru.',
+            skor1: 'Belum menunjukkan kekhusyukan berdoa dan masih perlu bimbingan adab belajar secara intensif.',
           },
           {
             aspek: 'Percaya Diri & Santun Berbicara (Kalam)',
             indikator: 'Berani mencoba melafalkan mufradat dan praktik dialog tanpa mengejek kesalahan teman.',
-            skor4: 'Sangat percaya diri mempraktikkan hiwar dan aktif menyemangati teman dengan santun.',
-            skor3: 'Berani berbicara sesuai giliran dan menghargai teman yang sedang praktik.',
-            skor2: 'Mau berlatih berbicara apabila didampingi pasangan atau dibimbing guru.',
-            skor1: 'Masih enggan berbicara dan memerlukan motivasi personal untuk melafalkan kata.',
+            skor4: 'Sangat percaya diri mempraktikkan hiwar dengan suara jelas serta aktif menyemangati teman dengan santun.',
+            skor3: 'Berani berbicara sesuai giliran dan menghargai teman yang sedang praktik di depan kelas.',
+            skor2: 'Mau berlatih berbicara apabila didampingi pasangan atau dibimbing langsung oleh guru.',
+            skor1: 'Masih enggan berbicara dan memerlukan motivasi personal untuk melafalkan kosakata Arab.',
           },
           {
-            aspek: 'Kolaborasi & Ketelitian (Gotong Royong)',
-            indikator: 'Bekerja sama dalam permainan kartu mufradat dan mengerjakan LKPD kitabah dengan rapi.',
-            skor4: 'Aktif berbagi peran dalam kelompok serta mengerjakan tulisan Arab sangat rapi dan jujur.',
-            skor3: 'Ikut berdiskusi kelompok dan menyelesaikan LKPD tepat waktu.',
+            aspek: 'Kolaborasi & Kepedulian (Gotong Royong)',
+            indikator: 'Bekerja sama dalam permainan kartu mufradat dan menjaga kebersihan meja serta alat belajar.',
+            skor4: 'Aktif berbagi peran dalam kelompok, sabar membantu teman membaca, dan menjaga kebersihan kelas.',
+            skor3: 'Ikut berdiskusi kelompok dengan baik dan menjaga kerapian meja kerja.',
             skor2: 'Terlibat dalam diskusi kelompok hanya ketika diminta oleh guru atau ketua kelompok.',
-            skor1: 'Kurang fokus saat kerja kelompok dan tulisan LKPD belum selesai.',
+            skor1: 'Kurang fokus saat kerja kelompok dan belum menunjukkan kepedulian terhadap tugas bersama.',
+          },
+          {
+            aspek: 'Kemandirian & Ketelitian (Kitabah)',
+            indikator: 'Mengerjakan tugas LKPD menyalin huruf Arab secara jujur, rapi, dan tepat waktu.',
+            skor4: 'Menyelesaikan seluruh tugas tulisan Arab sangat rapi, berharakat lengkap, jujur, dan selesai tepat waktu.',
+            skor3: 'Mengerjakan LKPD secara mandiri dan jujur dengan hasil tulisan yang cukup rapi.',
+            skor2: 'Menyelesaikan sebagian tugas LKPD dan perlu sesekali diingatkan agar tetap fokus.',
+            skor1: 'Tugas LKPD belum terselesaikan dan membutuhkan pendampingan menulis kata demi kata.',
           },
         ],
-        jurnalObservasiKeterangan:
-          'Guru mencatat perkembangan keberanian berbahasa Arab, adab menyimak teman, dan sikap kerja sama murid sebagai bahan pembinaan karakter serta laporan wali murid.',
+        jurnalObservasiKeterangan: `Guru mencatat kejadian menonjol (sikap teladan maupun perilaku yang perlu pembinaan) pada lembar observasi harian di atas. Perhitungan Nilai Sikap = (Jumlah Skor Perolehan ÷ 16) × 100 dengan kriteria Sangat Baik (86–100), Baik (75–85), Cukup (60–74), dan Perlu Bimbingan (<60) sebagai bahan laporan perkembangan karakter kepada wali murid.`,
       },
       lampiran3AsesmenFormatif: {
-        pengantar: `Asesmen formatif Bahasa Arab MI (${input.kelas}) menilai empat keterampilan kebahasaan inti: pelafalan mufradat (Istima’/Makhraj), kelancaran percakapan & bacaan (Kalam/Qira’ah), serta ketepatan menulis huruf Arab berharakat (Kitabah).`,
+        pengantar: `Asesmen formatif Bahasa Arab MI (${input.kelas}) memantau perkembangan empat keterampilan kebahasaan (Maharah al-Lughah) secara autentik selama proses pembelajaran berlangsung: menyimak & pelafalan (Istima’), berbicara dialog (Kalam), membaca teks berharakat (Qira’ah), serta menulis kata/kalimat Arab (Kitabah). Umpan balik korektif diberikan segera dengan cara yang santun.`,
         rubrikPraktik: [
           {
-            kriteria: 'Ketepatan Pelafalan Mufradat & Makhraj (Istima’)',
-            sangatBaik: 'Melafalkan seluruh mufradat dengan makhraj huruf dan panjang-pendek harakat sangat tepat.',
+            kriteria: 'Ketepatan Pelafalan & Makhraj (Istima’)',
+            sangatBaik: 'Melafalkan seluruh mufradat dengan makhraj huruf dan panjang-pendek harakat sangat tepat serta fasih.',
             baik: 'Melafalkan sebagian besar mufradat dengan benar, hanya 1–2 kekeliruan ringan panjang-pendek.',
-            cukup: 'Mampu melafalkan mufradat dasar dengan bimbingan langsung dari guru.',
-            perluBimbingan: 'Masih kesulitan membedakan bunyi huruf dan harakat, perlu latihan talqin perlahan.',
+            cukup: 'Mampu melafalkan mufradat dasar dengan contoh pelafalan dan bimbingan langsung dari guru.',
+            perluBimbingan: 'Masih kesulitan membedakan bunyi huruf dan harakat, memerlukan latihan talqin perlahan.',
           },
           {
-            kriteria: 'Kelancaran Praktik Hiwar (Kalam) & Membaca (Qira’ah)',
-            sangatBaik: 'Mempraktikkan dialog dan membaca teks berharakat sangat lancar, intonasi tepat, dan percaya diri.',
-            baik: 'Mempraktikkan dialog dan membaca cukup lancar dengan sedikit jeda mengingat.',
-            cukup: 'Mampu membaca dan berdialog singkat sambil melihat catatan mufradat.',
-            perluBimbingan: 'Belum lancar merangkai kalimat dialog maupun membaca teks Arab berharakat.',
+            kriteria: 'Kelancaran Praktik Hiwar (Kalam)',
+            sangatBaik: 'Mempraktikkan dialog berpasangan sangat lancar, intonasi tanya-jawab tepat, dan penuh percaya diri.',
+            baik: 'Mempraktikkan dialog cukup lancar dengan sedikit jeda mengingat ungkapan sapaan/tanya.',
+            cukup: 'Mampu berdialog singkat secara terbimbing sambil sesekali melihat kartu kata mufradat.',
+            perluBimbingan: 'Belum berani merangkai kalimat dialog pendek dan perlu dibantu pengucapannya kata demi kata.',
+          },
+          {
+            kriteria: 'Kefasihan Membaca Berharakat (Qira’ah)',
+            sangatBaik: 'Membaca teks pendek berharakat dengan sangat lancar, jeda kalimat tepat, dan memahami isi bacaan.',
+            baik: 'Membaca teks berharakat cukup lancar dan mampu menyebutkan sebagian besar informasi bacaan.',
+            cukup: 'Membaca dengan mengeja perlahan kata demi kata serta perlu bantuan memahami isi kalimat.',
+            perluBimbingan: 'Belum mampu menyambung bacaan huruf Arab berharakat secara mandiri.',
           },
           {
             kriteria: 'Kerapian Menulis Arab & Harakat (Kitabah)',
-            sangatBaik: 'Tulisan Arab dari kanan ke kiri sangat rapi, huruf bersambung tepat, dan harakat lengkap.',
-            baik: 'Tulisan Arab rapi dan terbaca jelas dengan 1–2 kekurangan harakat.',
-            cukup: 'Tulisan Arab cukup terbaca namun penyambungan huruf dan harakat belum konsisten.',
-            perluBimbingan: 'Masih kesulitan menyambung huruf hijaiyah dan menuliskan harakat dengan benar.',
+            sangatBaik: 'Tulisan Arab dari kanan ke kiri sangat rapi, penyambungan huruf tepat, dan harakat lengkap.',
+            baik: 'Tulisan Arab rapi dan terbaca jelas dengan hanya 1–2 kekurangan harakat.',
+            cukup: 'Tulisan Arab cukup terbaca namun bentuk penyambungan huruf dan harakat belum konsisten.',
+            perluBimbingan: 'Masih kesulitan menyambung huruf hijaiyah dan menuliskan posisi harakat dengan benar.',
           },
         ],
         panduanPenilaianHarian:
-          'Nilai Formatif Kebahasaan = (Total Skor Perolehan ÷ 12) × 100. Murid dinyatakan tuntas keterampilan berbahasa apabila mencapai skor minimal 75 (kategori Baik).',
+          'Rumus Nilai Formatif Kebahasaan = (Total Skor Perolehan ÷ 16) × 100. Konversi Predikat: 86–100 (Sangat Baik), 75–85 (Baik), 60–74 (Cukup), dan <60 (Perlu Bimbingan). Murid dinyatakan tuntas keterampilan berbahasa apabila mencapai skor minimal 75 (kategori Baik).',
       },
       lampiran4AsesmenSumatif: {
-        pengantar: `Asesmen sumatif Bahasa Arab MI dirancang untuk mengukur penguasaan mufradat, pemahaman hiwar/qira’ah, dan kemampuan menulis kalimat sederhana pada materi "${input.materiPokok}".`,
+        pengantar: `Asesmen sumatif Bahasa Arab MI dilaksanakan selama 35 menit pada akhir lingkup materi untuk mengukur penguasaan mufradat, pemahaman percakapan (hiwar), membaca pemahaman (qira’ah), serta keterampilan menulis kalimat sederhana pada materi "${input.materiPokok}".`,
         kisiKisi: [
           {
             no: 1,
-            indikator: `Menentukan arti kosakata (mufradat) Bahasa Arab terkait "${input.materiPokok}".`,
+            indikator: `Mengidentifikasi arti kosakata (mufradat) Bahasa Arab berharakat terkait topik "${input.materiPokok}".`,
             levelKognitif: 'C1 – C2 (Memahami)',
             bentukSoal: 'Pilihan Ganda (No. 1–2)',
           },
           {
             no: 2,
-            indikator: 'Melengkapi ungkapan sapaan dan percakapan (hiwar) sederhana secara tepat.',
-            levelKognitif: 'C3 (Menerapkan)',
-            bentukSoal: 'Pilihan Ganda (No. 3–5) & Uraian (No. 1–2)',
+            indikator: 'Menentukan ungkapan sapaan dan kata ganti/kata tunjuk yang tepat dalam percakapan sederhana.',
+            levelKognitif: 'C2 – C3 (Menerapkan)',
+            bentukSoal: 'Pilihan Ganda (No. 3–4) & Uraian (No. 1)',
           },
           {
             no: 3,
-            indikator: 'Menganalisis kaidah kalimat (tarkib) sederhana dan pembiasaan berbahasa Arab di madrasah.',
-            levelKognitif: 'C4 (Menganalisis)',
+            indikator: 'Menerapkan tujuan mempelajari struktur kalimat sederhana (tarkib) dan melengkapi dialog hiwar.',
+            levelKognitif: 'C3 (Menerapkan)',
+            bentukSoal: 'Pilihan Ganda (No. 5) & Uraian (No. 2)',
+          },
+          {
+            no: 4,
+            indikator: 'Menganalisis sikap pembiasaan komunikasi Bahasa Arab yang santun dan percaya diri di madrasah.',
+            levelKognitif: 'C4 (Menganalisis / HOTS)',
             bentukSoal: 'Uraian HOTS (No. 3)',
           },
         ],
         soalPilihanGanda: ar.pg,
         soalUraian: ar.uraian,
         rumusNilaiAkhir:
-          'Skor PG (5 soal × 10 = 50) + Skor Uraian (3 soal × 10 = 30) = Skor Maksimal 80. Nilai Akhir = (Total Skor Perolehan ÷ 80) × 100.',
+          'Skor PG (5 soal × 10 = 50) + Skor Uraian (3 soal × 10 = 30) = Skor Maksimal 80. Nilai Akhir = (Total Skor Perolehan ÷ 80) × 100. Batas ketuntasan KKTP ≥ 75; murid dengan nilai < 75 mengikuti remedial penguatan mufradat dan yang ≥ 80 mengikuti pengayaan hiwar.',
       },
       lampiran5Refleksi: {
-        pengantar: `Refleksi pembelajaran Bahasa Arab membantu guru dan murid ${input.kelas} MI mengevaluasi penguasaan kosakata, keberanian berdialog, serta kesenangan belajar di kelas.`,
+        pengantar: `Refleksi pembelajaran Bahasa Arab membantu guru dan murid ${input.kelas} MI mengevaluasi penguasaan kosakata, kelancaran membaca berharakat, keberanian berdialog, serta efektivitas media dan permainan bahasa di kelas.`,
         refleksiPesertaDidik: [
-          `Kosakata (mufradat) Bahasa Arab mana dari topik "${input.materiPokok}" yang paling mudah kamu hafalkan hari ini?`,
-          'Bagian kegiatan mana yang paling kamu sukai: menyimak, praktik dialog (hiwar), membaca (qira’ah), atau menulis (kitabah)?',
-          'Kalimat Bahasa Arab apa yang akan kamu coba ucapkan kepada teman atau orang tua di rumah hari ini?',
-          'Adakah huruf, harakat, atau arti kata yang masih ingin kamu tanyakan kepada guru?',
+          `Kosakata (mufradat) Bahasa Arab mana dari topik "${input.materiPokok}" yang paling mudah kamu hafalkan dan ingat hari ini?`,
+          'Bagian keterampilan mana yang paling kamu sukai: Istima’ (menyimak), Kalam (berbicara dialog), Qira’ah (membaca), atau Kitabah (menulis)?',
+          'Satu kalimat sapaan atau ungkapan Bahasa Arab apa yang akan kamu praktikkan di madrasah dan rumah hari ini?',
+          'Apakah kamu mengalami kesulitan dalam menyambung huruf Arab atau membaca harakat panjang-pendek?',
+          'Usul kegiatan permainan Bahasa Arab apa yang ingin kamu coba pada pertemuan berikutnya bersama teman-teman?',
         ],
         refleksiPendidik: [
-          'Apakah seluruh murid aktif menyimak dan berpartisipasi dalam pelafalan mufradat serta praktik hiwar?',
-          'Apakah metode bermain kartu kata dan dialog berpasangan efektif membantu murid memahami makna kosakata?',
-          'Murid mana saja yang sudah tuntas keempat maharah dan siapa yang perlu pendampingan membaca/menulis Arab?',
-          'Perbaikan media audio atau alat peraga apa yang perlu disiapkan untuk pertemuan Bahasa Arab berikutnya?',
+          'Apakah seluruh murid aktif menyimak dan berpartisipasi percaya diri dalam pelafalan mufradat serta praktik hiwar?',
+          'Apakah penggunaan kartu mufradat bergambar dan dialog berpasangan efektif membantu murid memahami makna kata tanpa terjemahan kaku?',
+          'Bagaimana ketuntasan kemampuan menulis Arab (kitabah) dari kanan ke kiri pada hasil LKPD murid hari ini?',
+          'Murid mana saja yang sudah tuntas keempat maharah dan siapa yang masih memerlukan bimbingan membaca berharakat?',
+          'Perbaikan media audio, kartu baca, atau variasi permainan bahasa apa yang perlu disiapkan untuk pertemuan berikutnya?',
         ],
         lembarUmpanBalikTeman: [
-          'Teman pasangan saya melafalkan kosakata Arab dengan jelas dan sabar saat berlatih dialog.',
-          'Teman saya mau saling mengoreksi bacaan dan tulisan Arab dengan cara yang sopan.',
-          'Kami menyelesaikan permainan kartu mufradat dan LKPD tepat waktu dengan kerja sama yang baik.',
+          'Teman pasangan saya melafalkan kosakata Arab dengan suara jelas dan sabar saat berlatih dialog.',
+          'Teman saya mau saling menyimak dan mengoreksi bacaan/tulisan Arab dengan tutur kata yang sopan.',
+          'Teman saya aktif bekerja sama dalam permainan kartu mufradat bergambar secara jujur dan adil.',
+          'Kami menyelesaikan seluruh latihan LKPD tepat waktu dengan semangat saling mendukung.',
         ],
       },
       lampiran6MateriLengkap: {
@@ -1581,124 +1902,139 @@ export function buildSubjectAwareModuleTemplate(input: ModuleFormInput): Generat
           terjemahan: ar.terjemahan,
         },
         uraianMendalam: [
-          `Pembelajaran Bahasa Arab pada topik "${input.materiPokok}" di ${input.kelas} Semester ${semText} dirancang mengacu pada KMA 183 Tahun 2019 dan KMA 347 Tahun 2022 melalui empat keterampilan berbahasa yang terpadu, yaitu Istima’ (menyimak), Kalam (berbicara), Qira’ah (membaca), dan Kitabah (menulis). Pengenalan kosakata diawali dari bunyi dan pelafalan berulang agar murid akrab dengan intonasi bahasa Arab yang benar.`,
-          'Pada tahap pemahaman bacaan dan dialog (hiwar), murid dilatih mengenali makna kata kunci serta struktur kalimat sederhana sesuai fase perkembangannya. Penggunaan kata tunjuk (isim isyarah), kata tanya (adatul istifham), dan kata ganti (dhamir) dipraktikkan langsung dalam konteks percakapan nyata di lingkungan kelas dan madrasah.',
-          'Pada tahap penguasaan tulisan (kitabah), murid dibiasakan menulis huruf Arab dari arah kanan ke kiri dengan memperhatikan bentuk huruf di awal, tengah, dan akhir kata serta kelengkapan harakatnya. Dengan mengaitkan latihan menulis dan berbicara sehari-hari, murid tidak hanya menghafal kata secara pasif tetapi mampu menggunakannya secara aktif.',
+          `Pembelajaran Bahasa Arab pada topik "${input.materiPokok}" di ${input.kelas} Semester ${semText} mengacu pada KMA Nomor 183 Tahun 2019 dan KMA Nomor 347 Tahun 2022 melalui pendekatan empat keterampilan berbahasa yang terpadu, yaitu Istima’ (menyimak), Kalam (berbicara), Qira’ah (membaca), dan Kitabah (menulis). Pengenalan kosakata (mufradat) diawali dengan membiasakan telinga murid menyimak bunyi ujaran guru secara berulang agar pelafalan makhraj dan harakat terbentuk secara alami.`,
+          'Pada tahap keterampilan berbicara (Kalam) dan membaca (Qira’ah), murid dilatih menggunakan ungkapan sederhana dalam bentuk hiwar (percakapan berpasangan) maupun teks bacaan pendek berharakat lengkap. Struktur kalimat sederhana (tarkib dasar) seperti penggunaan kata tanya (مَا، مَنْ، أَيْنَ), kata tunjuk (هٰذَا/هٰذِهِ), atau kata ganti disesuaikan dengan situasi nyata di lingkungan kelas dan madrasah sehingga bermakna bagi anak.',
+          'Pada tahap keterampilan menulis (Kitabah), murid dibimbing secara bertahap untuk menuliskan huruf hijaiyah dari arah kanan ke kiri dengan memperhatikan perubahan bentuk huruf di awal, tengah, dan akhir kata serta ketepatan harakatnya. Latihan menyalin kata, melengkapi dialog rumpang, dan menyusun kata acak membantu daya ingat murid menjadi lebih kuat.',
+          'Lebih jauh, belajar Bahasa Arab di Madrasah Ibtidaiyah tidak semata menghafal arti kata secara pasif, melainkan menumbuhkan kecintaan terhadap bahasa Al-Qur’an dan hadis Nabi serta melatih keberanian murid menyapa, bertanya, dan berkomunikasi dengan adab Islami yang ramah dan santun.',
         ],
-        tajwidAtauKonsepKunci: ar.mufradat,
+        tajwidAtauKonsepKunci: [
+          ...ar.mufradat,
+          'Kaedah Penulisan (Kitabah): Huruf Arab ditulis berurutan dari kanan ke kiri, memperhatikan huruf yang dapat disambung dan huruf pemutus (ا، د، ذ، ر، ز، و).',
+        ],
         implementasiKehidupan: [
-          'Membiasakan mengucapkan salam serta sapaan Bahasa Arab sederhana (ṣabāḥul-khair, ahlan wa sahlan) saat bertemu guru dan teman.',
-          'Menempelkan label kosakata Arab pada benda-benda di kelas atau meja belajar di rumah untuk mempermudah hafalan harian.',
-          'Berlatih dialog singkat bersama teman sebangku sebelum pelajaran dimulai.',
-          'Membiasakan menulis tanggal dan judul pelajaran menggunakan tulisan Arab yang rapi dan berharakat.',
-          'Menunjukkan sikap santun, sabar, dan tidak menertawakan teman yang sedang belajar melafalkan Bahasa Arab.',
+          'Membiasakan mengucapkan salam serta sapaan Bahasa Arab sederhana (ṣabāḥul-khair, ahlan wa sahlan, syukran) saat bertemu guru dan teman.',
+          'Menempelkan label kosakata Arab berharakat pada benda-benda di kelas atau meja belajar di rumah untuk mempercepat hafalan.',
+          'Berlatih dialog singkat dua sampai tiga kalimat bersama teman sebangku sebelum pelajaran Bahasa Arab dimulai.',
+          'Membiasakan menulis tanggal, hari, dan judul catatan menggunakan tulisan Arab yang rapi dan lengkap harakatnya.',
+          'Menunjukkan sikap santun, sabar, serta tidak menertawakan teman yang sedang belajar melafalkan kosakata Arab.',
+          'Mengajak adik atau orang tua di rumah mengenal 2 kosakata Bahasa Arab baru setiap hari setelah belajar.',
         ],
       },
       lampiran7MediaDigital: {
-        pengantar: `Media digital Bahasa Arab dipilih untuk melatih kepekaan menyimak (istima’), memperkaya visualisasi mufradat, dan memotivasi murid ${input.kelas} MI berlatih secara interaktif.`,
+        pengantar: `Media digital Bahasa Arab dipilih berdasarkan prinsip TPACK untuk melatih kepekaan menyimak (istima’), memperkaya visualisasi mufradat tanpa harus selalu menerjemahkan secara kaku, serta memotivasi murid ${input.kelas} MI berani berlatih berbicara dan membaca secara interaktif.`,
         daftarMedia: [
           {
             namaMedia: `Audio Pelafalan Mufradat & Hiwar "${input.materiPokok}"`,
             jenis: 'Media Audio Pembelajaran',
-            kegunaanDalamKelas: 'Memberikan model pelafalan makhraj, harakat, dan intonasi dialog Arab yang akurat.',
+            kegunaanDalamKelas:
+              'Memberikan model pelafalan makhraj huruf, panjang-pendek harakat, dan intonasi percakapan Arab yang akurat untuk ditirukan bersama murid.',
             tautanAtauSumber: 'Audio Guru / Bahan Ajar Digital Kemenag RI',
           },
           {
             namaMedia: 'Kartu Flash Bergambar Mufradat Arab (Canva / Slide)',
             jenis: 'Media Visual Grafis',
-            kegunaanDalamKelas: 'Menghubungkan gambar konkret dengan tulisan Arab berharakat tanpa menerjemahkan secara kaku.',
+            kegunaanDalamKelas:
+              'Menghubungkan ilustrasi gambar benda/situasi konkret dengan tulisan Arab berharakat besar guna permainan mencocokkan arti di kelas.',
             tautanAtauSumber: 'Slide Presentasi & Kartu Kata Kelas MI',
           },
           {
             namaMedia: 'Buku Digital Bahasa Arab MI (KMA 183 / Kemenag RI)',
             jenis: 'Buku Sekolah Elektronik (BSE)',
-            kegunaanDalamKelas: 'Menyediakan teks hiwar, qira’ah, dan latihan tarkib standar kurikulum madrasah.',
+            kegunaanDalamKelas:
+              'Menyediakan teks hiwar resmi, bacaan qira’ah berharakat, serta latihan tarkib terstruktur yang sesuai standar kurikulum madrasah.',
             tautanAtauSumber: 'https://sikurma.kemenag.go.id',
           },
           {
-            namaMedia: 'Game Mencocokkan Mufradat & Kuis Interaktif',
+            namaMedia: 'Media Interaktif & Game Mencocokkan Mufradat',
             jenis: 'Evaluasi Gamifikasi',
-            kegunaanDalamKelas: 'Menguji penguasaan arti kosakata dan melengkapi dialog rumpang secara menyenangkan.',
-            tautanAtauSumber: 'Media Interaktif Terpadu pada Modul Ajar',
+            kegunaanDalamKelas:
+              'Menguji penguasaan arti kosakata, melengkapi hiwar rumpang, dan latihan soal kuis Bahasa Arab secara langsung dan menyenangkan.',
+            tautanAtauSumber: 'Media Interaktif Terintegrasi pada Modul Ajar',
           },
         ],
         panduanPemanfaatanAman:
-          'Guru memandu pemutaran audio dan aktivitas layar di kelas agar seimbang dengan latihan pelafalan lisan berpasangan serta latihan menulis Arab manual di buku tulis.',
+          'Guru memandu pemutaran audio dan aktivitas layar di kelas (maksimal 20–30% waktu belajar) agar tetap seimbang dengan latihan pelafalan lisan berpasangan, permainan kartu kata cetak, serta latihan menulis huruf Arab secara manual di buku tulis. Pastikan perangkat bebas iklan dan siapkan kartu flash cetak sebagai cadangan apabila koneksi internet terganggu.',
       },
       lampiran8Lkpd: {
         judulLkpd: `Lembar Kerja Peserta Didik (LKPD) Bahasa Arab: ${input.materiPokok}`,
-        pengantar: `LKPD Bahasa Arab ini melatih murid ${input.kelas} Semester ${semText} menguasai kosakata berharakat, percakapan sederhana, bacaan qira’ah, dan keterampilan menulis Arab.`,
+        pengantar: `LKPD Bahasa Arab ini disusun agar murid ${input.kelas} Semester ${semText} berlatih secara aktif menyalin kosakata berharakat (kitabah), melengkapi dialog percakapan (hiwar), membaca teks pendek (qira’ah), dan menerjemahkan kalimat sederhana dengan bimbingan guru.`,
         petunjukBelajar: [
-          'Awali belajar dengan membaca Basmalah dan doa memohon kemudahan memahami Bahasa Arab.',
-          'Tulislah nama lengkap, kelas, dan nama kelompokmu pada kolom identitas.',
-          'Perhatikan arah penulisan huruf Arab dari kanan ke kiri beserta kelengkapan harakatnya.',
-          'Berlatihlah mengucapkan setiap kata/dialog dengan suara jelas bersama teman kelompokmu.',
+          'Awali belajar dengan membaca Basmalah dan doa memohon kemudahan dalam memahami Bahasa Arab.',
+          'Tulislah nama lengkap, kelas, dan nama pasangan/kelompok belajarmu pada kotak identitas yang tersedia.',
+          'Perhatikan arah penulisan huruf Arab dari kanan ke kiri beserta kelengkapan harakat fathah, kasrah, dammah, sukun, dan tasydid.',
+          'Berlatihlah mengucapkan setiap kata atau dialog dengan suara jelas dan santun bersama pasangan belajarmu.',
+          'Periksa kembali ketepatan arti dan harakat tulisanmu sebelum lembar kerja dikumpulkan kepada guru.',
         ],
         tugasPerPertemuan: Array.from({ length: meetingCount }, (_, idx) => {
           if (idx === 0) {
             return {
               nomor: 1,
               judulAktivitas: `Pertemuan 1 — Mengenal Mufradat & Menulis Arab (${input.materiPokok})`,
-              instruksi: 'Tuliskan kembali mufradat berharakat berikut dengan rapi lalu tuliskan artinya dalam Bahasa Indonesia!',
+              instruksi: 'Tuliskan kembali mufradat berharakat berikut dari kanan ke kiri dengan rapi, lalu tuliskan artinya dalam Bahasa Indonesia!',
               daftarSoal: [
-                'Salin dan artikan 3 kosakata inti topik ini yang telah dicontohkan guru di papan tulis!',
-                'Sebutkan perbedaan bunyi harakat fathah, kasrah, dan dammah pada kata yang kamu tulis!',
-                'Pasangkan 3 kata Arab berikut dengan gambar atau makna yang sesuai bersama teman sebangkumu!',
+                `Salin dan artikan 4 kosakata inti topik "${input.materiPokok}" yang telah dicontohkan guru di papan tulis!`,
+                'Lingkari tanda harakat fathah, kasrah, dan dammah pada setiap kata yang baru kamu salin lalu bacakan keras-keras!',
+                'Pasangkan 3 kata Bahasa Arab berikut dengan gambar atau makna Bahasa Indonesianya bersama teman sebangkumu!',
+                'Tuliskan satu ungkapan sapaan Bahasa Arab yang paling mudah kamu ingat hari ini beserta artinya!',
               ],
-              catatanJawaban: 'Tuliskan jawaban dari kanan ke kiri secara rapi dengan harakat yang jelas.',
+              catatanJawaban: 'Tuliskan jawaban dari arah kanan ke kiri secara rapi dengan bentuk huruf sambung dan harakat yang jelas.',
             };
           }
           if (idx === 1) {
             return {
               nomor: 2,
               judulAktivitas: 'Pertemuan 2 — Melengkapi Hiwar & Menyusun Kalimat (Tarkib)',
-              instruksi: 'Lengkapi dialog rumpang berikut dan susun kata acak menjadi kalimat Bahasa Arab yang benar!',
+              instruksi: 'Lengkapi percakapan rumpang berikut, susun kata acak menjadi kalimat benar, lalu praktikkan secara berpasangan!',
               daftarSoal: [
-                'Lengkapilah dialog sapaan dan pertanyaan sederhana sesuai contoh hiwar yang dipelajari!',
-                'Susunlah kata-kata acak menjadi satu kalimat berita atau kalimat tanya Bahasa Arab yang bermakna!',
-                'Bacakan hasil kalimatmu secara berpasangan di depan teman kelompok dengan intonasi tepat!',
+                'Lengkapilah dialog sapaan dan pertanyaan sederhana sesuai pola hiwar yang dipelajari pada buku ajar!',
+                'Susunlah kata-kata acak berikut menjadi satu kalimat berita atau kalimat tanya Bahasa Arab yang bermakna!',
+                'Terjemahkan 2 kalimat sederhana dari teks qira’ah ke dalam Bahasa Indonesia yang baik dan benar!',
+                'Bacakan hasil dialog kelompokmu secara berpasangan di depan kelas dengan intonasi tanya dan jawab yang tepat!',
               ],
-              catatanJawaban: 'Periksa kembali urutan kata dan harakat sebelum dipraktikkan di depan kelas.',
+              catatanJawaban: 'Periksa kembali urutan kata (tarkib) dan kesesuaian kata tunjuk/kata ganti sebelum dipraktikkan di depan kelas.',
             };
           }
           return {
             nomor: 3,
             judulAktivitas: 'Pertemuan 3 — Proyek Kartu Kosakata & Pemahaman Qira’ah',
-            instruksi: 'Bacalah teks pendek yang tersedia lalu buatlah kartu kamus mini bersama kelompokmu!',
+            instruksi: 'Bacalah teks pendek berharakat yang tersedia, jawab pertanyaannya, lalu buatlah kartu kamus mini bersama kelompokmu!',
             daftarSoal: [
-              'Tuliskan 2 informasi penting yang kamu temukan dari teks bacaan (qira’ah) singkat!',
+              'Tuliskan 2 informasi penting yang kamu temukan dari teks bacaan (qira’ah) singkat di papan tulis/buku!',
               'Buatlah 1 kartu kalimat Bahasa Arab berharakat lengkap beserta terjemahan dan gambar ilustrasinya!',
-              'Tuliskan 1 kalimat sapaan Bahasa Arab yang paling sering akan kamu gunakan di kelas!',
+              'Tuliskan 1 kalimat tanya jawab Bahasa Arab yang paling sering akan kamu gunakan bersama teman di madrasah!',
+              'Berikan catatan apresiasi untuk kerja sama pasangan atau kelompokmu pada proyek kamus mini hari ini!',
             ],
-            catatanJawaban: 'Kumpulkan kartu karya kelompok untuk dipajang di sudut literasi Bahasa Arab kelas.',
+            catatanJawaban: 'Kumpulkan kartu karya kelompok untuk dipajang di sudut literasi Bahasa Arab kelas dan dinilai guru.',
           };
         }),
         rubrikPenilaianLkpd:
-          'Ketepatan Arti & Struktur Kalimat (40%), Kerapian Tulisan Arab & Kelengkapan Harakat (35%), Keaktifan Dialog & Kejujuran (25%).',
+          'Ketepatan Arti & Struktur Kalimat/Tarkib (40%): kebenaran terjemahan dan urutan kata; Kerapian Tulisan Arab & Kelengkapan Harakat (35%): tulisan kanan ke kiri dan huruf sambung tepat; Keaktifan Dialog & Kejujuran (25%): keberanian melafalkan dan kemandirian kerja. (KKTP ≥ 75).',
       },
       lampiran9PengayaanRemedial: {
-        pengantar: `Program pengayaan dan remedial disiapkan agar seluruh murid ${input.kelas} MI mencapai ketuntasan dalam memahami mufradat, hiwar, qira’ah, dan kitabah sesuai kemampuannya.`,
+        pengantar: `Program pengayaan dan remedial disusun sebagai layanan pembelajaran berdiferensiasi pada mata pelajaran Bahasa Arab ${input.kelas} MI. Setelah guru menganalisis ketepatan pelafalan, membaca qira’ah, menulis kitabah, serta nilai asesmen sumatif, murid diarahkan pada program pendampingan yang sesuai kebutuhannya.`,
         programPengayaan: {
           sasaran: 'Murid yang telah mencapai atau melampaui KKTP (nilai ≥ 75–80).',
-          tujuan: 'Memperkaya perbendaharaan mufradat dan melatih kelancaran menyusun dialog kreatif Bahasa Arab.',
+          tujuan: 'Memperkaya perbendaharaan mufradat, mengasah kelancaran membaca teks Arab tanpa ragu, serta melatih penyusunan dialog kreatif.',
           kegiatan: [
-            `Menghafalkan 5 kosakata tambahan yang masih berhubungan dengan topik "${input.materiPokok}".`,
-            'Menulis dialog singkat (4 baris) bersama pasangan dan menampilkannya di depan kelas.',
-            'Menjadi tutor sebaya membantu teman yang masih berlatih membaca huruf Arab berharakat.',
-            'Membuat kamus saku bergambar bertema madrasah.',
+            `Menghafalkan 5–6 kosakata tambahan yang berhubungan erat dengan topik "${input.materiPokok}".`,
+            'Menulis teks percakapan singkat (4–6 baris) bersama pasangan lalu mempraktikkannya di depan kelas.',
+            'Menjadi tutor sebaya membantu teman kelompok yang masih berlatih membaca huruf hijaiyah berharakat.',
+            'Membuat kamus saku bergambar Bahasa Arab bertema kegiatan sehari-hari di madrasah.',
+            'Menyampaikan sapaan pembuka berbahasa Arab saat apel pagi atau kegiatan kelas.',
           ],
-          pelaksanaan: 'Dilaksanakan melalui penugasan kreatif terstruktur tanpa membebani murid, disertai apresiasi bintang prestasi.',
+          pelaksanaan: 'Dilaksanakan melalui penugasan kreatif terstruktur selama jam pembiasaan atau tugas rumah ringan tanpa membebani murid, disertai apresiasi bintang prestasi.',
         },
         programRemedial: {
           sasaran: 'Murid yang belum mencapai Kriteria Ketercapaian Tujuan Pembelajaran (nilai < 75).',
-          tujuan: 'Membantu murid menguasai pelafalan mufradat dasar, membaca kata berharakat, dan arti kata kunci.',
+          tujuan: 'Membantu murid menguasai pelafalan mufradat inti, membaca kata berharakat sederhana, serta memahami arti kata kunci.',
           kegiatan: [
-            'Pendampingan talqin pelafalan kosakata secara perlahan dalam kelompok kecil (3–5 murid).',
-            'Permainan mencocokkan kartu mufradat bergambar dan artinya secara bertahap.',
-            'Latihan menebalkan dan menyalin kata Arab berharakat sederhana dari kanan ke kiri.',
-            'Pemberian latihan ulang soal dasar dengan kalimat petunjuk yang disederhanakan.',
+            'Pendampingan talqin pelafalan kosakata secara perlahan huruf demi huruf dalam kelompok kecil (3–5 murid).',
+            'Permainan mencocokkan kartu mufradat bergambar dengan arti Bahasa Indonesia secara bertahap.',
+            'Latihan menebalkan dan menyalin kata Arab berharakat sederhana dari arah kanan ke kiri.',
+            'Latihan tanya jawab singkat dua baris dengan pengulangan intonasi bersama guru.',
+            'Pemberian latihan ulang soal dasar menggunakan kalimat petunjuk yang disederhanakan dan motivasi positif.',
           ],
-          pelaksanaan: 'Dilaksanakan pada jam penguatan khusus hingga murid minimal mampu melafalkan dan mengartikan kosakata inti dengan benar.',
+          pelaksanaan: 'Dilaksanakan pada jam penguatan khusus selama 20–30 menit hingga murid minimal mampu melafalkan, membaca, dan mengartikan kosakata inti dengan benar (nilai ≥ 75).',
         },
         kolomRekap: ['No', 'Nama Murid', 'Nilai Awal', 'Jenis Layanan (Remedial/Pengayaan)', 'Bentuk Kegiatan', 'Nilai Akhir & Ket.'],
       },
@@ -1877,13 +2213,8 @@ export function buildSubjectAwareModuleTemplate(input: ModuleFormInput): Generat
 
   const content: GeneratedModuleContent = {
     desainPembelajaran: {
-      tujuanPembelajaran: [
-        `Murid dapat menjelaskan pengertian dan makna pokok materi "${input.materiPokok}" pada mata pelajaran ${input.mapel} dengan tepat.`,
-        `Murid dapat membaca, menghafalkan, serta memahami pesan dalil atau konsep utama terkait "${input.materiPokok}".`,
-        `Murid dapat mengidentifikasi contoh sikap dan penerapan nyata materi "${input.materiPokok}" di ${input.jenjang} dan di rumah.`,
-        `Murid dapat bekerja sama secara aktif dalam diskusi kelompok untuk memecahkan studi kasus kontekstual sesuai materi.`,
-        `Murid dapat mempraktikkan pembiasaan nilai keteladanan dari materi "${input.materiPokok}" secara konsisten dalam keseharian.`,
-      ],
+      tujuanPembelajaran: resolvedTpList,
+      alurTujuanPembelajaran: resolvedAtpList,
       pemahamanBermakna: `Mempelajari "${input.materiPokok}" dalam mata pelajaran ${input.mapel} (${input.kelas} ${input.jenjang}) menumbuhkan kesadaran spiritual, pemahaman konsep keislaman yang kokoh, serta dorongan nyata bagi murid untuk mengamalkannya dengan penuh kegembiraan dan tanggung jawab.`,
       pertanyaanPemantik: [
         `Apa yang sudah kamu ketahui tentang "${input.materiPokok}" sebelum pelajaran hari ini dimulai?`,
@@ -1980,100 +2311,123 @@ export function buildSubjectAwareModuleTemplate(input: ModuleFormInput): Generat
       sumatif: `Tes tertulis (Pilihan Ganda dan Uraian HOTS) serta penilaian hasil karya/praktik pada akhir lingkup materi.`,
     },
     lampiran1Diagnostik: {
-      pengantar: `Asesmen diagnostik dilaksanakan pada awal pertemuan ${input.mapel} (${input.kelas}) untuk memetakan minat belajar, kesiapan emosional, dan pemahaman awal murid mengenai topik "${input.materiPokok}".`,
+      pengantar: `Asesmen diagnostik dilaksanakan selama 15 menit pertama pada awal pertemuan ${input.mapel} (${input.kelas} ${input.jenjang}) untuk memetakan kondisi sosial-emosional, gaya belajar murid (visual, auditori, kinestetik), literasi bacaan Arab dasar, serta pengetahuan awal mengenai topik "${input.materiPokok}". Data pemetaan ini menjadi dasar guru merancang pendampingan berdiferensiasi di kelas.`,
       instrumenNonKognitif: [
-        `Bagaimana perasaanmu mengikuti pelajaran ${input.mapel} hari ini? (Senang / Biasa Saja / Butuh Semangat)`,
-        'Cara belajar apa yang paling kamu sukai di kelas? (Mendengarkan kisah, praktik langsung, atau diskusi kelompok)',
-        'Apakah kamu terbiasa mengulang bacaan atau pembiasaan ibadah/akhlak di rumah bersama keluarga?',
-        'Dengan siapa kamu merasa paling nyaman bekerja sama saat kegiatan kelompok?',
+        `Bagaimana perasaanmu saat mengikuti pelajaran ${input.mapel} hari ini? (Sangat Senang / Tenang / Biasa Saja / Butuh Semangat)`,
+        'Cara belajar apa yang paling kamu sukai di kelas? (Mendengarkan kisah, membaca bersama, praktik langsung, atau diskusi kelompok)',
+        'Apakah kamu terbiasa mengulang bacaan ayat, hadis, atau pembiasaan ibadah/akhlak di rumah bersama keluarga?',
+        'Suasana belajar seperti apa yang membuatmu paling fokus dan berani bertanya kepada guru?',
+        'Dengan siapa kamu merasa paling nyaman bekerja sama saat kegiatan diskusi kelompok?',
       ],
       instrumenKognitif: [
-        `Apa yang kamu pahami secara singkat tentang istilah "${input.materiPokok}"?`,
-        'Pernahkah kamu melihat atau mempraktikkan hal yang berkaitan dengan materi ini di rumah atau madrasah?',
-        'Menurutmu, mengapa umat Islam perlu mempelajari dan mengamalkan materi ini sejak dini?',
-        'Sebutkan satu contoh sikap baik yang sesuai dengan pembelajaran hari ini!',
+        `Apa yang sudah kamu ketahui secara singkat tentang istilah atau topik "${input.materiPokok}"?`,
+        'Pernahkah kamu melihat atau mempraktikkan hal yang berkaitan dengan materi ini di rumah, masjid, atau madrasah?',
+        `Mengapa seorang pelajar muslim di ${input.jenjang} perlu mempelajari dan mengamalkan materi "${input.materiPokok}" sejak dini?`,
+        'Bacalah potongan lafaz/dalil atau istilah kunci yang ditunjukkan guru di papan tulis! Bagian mana yang mudah dan mana yang perlu dilatih?',
+        'Sebutkan satu contoh sikap baik di kelas atau rumah yang mencerminkan pemahamanmu terhadap pelajaran hari ini!',
       ],
       tindakLanjutPemetaan:
-        'Murid yang memerlukan pendampingan dasar dibantu melalui bimbingan kelompok kecil dengan media visual/kartu konsep, sedangkan murid yang sudah paham menjadi penggerak kelompok serta mendapat pengayaan.',
+        'Berdasarkan hasil pemetaan awal, guru menerapkan pembelajaran berdiferensiasi: (1) Kelompok Perlu Bimbingan: murid yang masih kesulitan membaca lafaz atau memahami istilah dasar dibantu lewat bimbingan kelompok kecil dan kartu konsep bergambar; (2) Kelompok Berkembang: murid berlatih menghubungkan konsep dengan contoh nyata; (3) Kelompok Siap/Mahir: murid diarahkan menjadi penggerak diskusi dan menerima tantangan pengayaan analisis kasus.',
     },
     lampiran2PenilaianSikap: {
-      pengantar: `Penilaian non-tes dilakukan melalui observasi sikap spiritual dan sosial murid selama mengikuti pelajaran ${input.mapel} mengacu pada Dimensi Profil Lulusan${input.jenjang === 'MI' ? ' dan Profil Pelajar Rahmatan lil Alamin' : ''}.`,
+      pengantar: `Penilaian non-tes dilakukan melalui observasi langsung terhadap perilaku spiritual dan sosial murid selama mengikuti pembelajaran ${input.mapel} (${input.kelas} Semester ${semText}). Rubrik ini mengacu pada Dimensi Profil Lulusan${input.jenjang === 'MI' ? ' dan nilai Profil Pelajar Rahmatan lil Alamin (Ta’addub, Qudwah, Tasamuh)' : ''} untuk memantau pembentukan karakter secara objektif dan berkesinambungan.`,
       aspekSikap: [
         {
           aspek: 'Religius & Adab (Ta’addub)',
           indikator: 'Berdoa dengan khusyuk sebelum dan sesudah belajar serta bersikap santun kepada guru dan teman.',
-          skor4: 'Selalu berdoa khusyuk dan menunjukkan adab yang sangat santun tanpa diingatkan.',
-          skor3: 'Sering berdoa dengan tertib dan bersikap sopan selama belajar.',
-          skor2: 'Berdoa dan bersikap tertib apabila sesekali diingatkan oleh guru.',
-          skor1: 'Belum menunjukkan kekhusyukan berdoa dan masih memerlukan bimbingan adab.',
+          skor4: 'Selalu berdoa khusyuk dan menunjukkan adab yang sangat santun dalam ucapan maupun tindakan tanpa diingatkan.',
+          skor3: 'Sering berdoa dengan tertib dan bersikap sopan selama kegiatan belajar berlangsung.',
+          skor2: 'Berdoa dan bersikap tertib apabila sesekali diingatkan oleh guru atau teman.',
+          skor1: 'Belum menunjukkan kekhusyukan berdoa dan masih memerlukan bimbingan adab belajar secara intensif.',
         },
         {
-          aspek: 'Tanggung Jawab & Kejujuran',
-          indikator: `Menyelesaikan tugas ${input.mapel} secara jujur serta mengamalkan pembiasaan materi.`,
-          skor4: 'Selalu mengerjakan tugas mandiri/kelompok secara jujur, tuntas, dan tepat waktu.',
-          skor3: 'Mengerjakan tugas dengan jujur dan berusaha menyelesaikan seluruh instruksi.',
-          skor2: 'Menyelesaikan sebagian tugas dan perlu sesekali diarahkan agar tetap fokus.',
-          skor1: 'Belum menuntaskan tugas dan memerlukan pendampingan khusus dalam kemandirian.',
+          aspek: 'Kejujuran & Kemandirian',
+          indikator: `Menyelesaikan tugas ${input.mapel} secara jujur, percaya diri, dan mengamalkan pembiasaan materi.`,
+          skor4: 'Selalu mengerjakan tugas mandiri/kelompok secara jujur, tuntas, teliti, dan selesai tepat waktu.',
+          skor3: 'Mengerjakan tugas dengan jujur dan berusaha menyelesaikan seluruh instruksi dengan baik.',
+          skor2: 'Menyelesaikan sebagian tugas dan perlu sesekali diarahkan agar tetap fokus hingga tuntas.',
+          skor1: 'Belum menuntaskan tugas dan memerlukan pendampingan khusus dalam kemandirian belajar.',
         },
         {
-          aspek: 'Kolaborasi & Kepedulian',
-          indikator: 'Bekerja sama dalam kelompok diskusi dan menjaga kebersihan serta ketertiban kelas.',
-          skor4: 'Aktif membantu teman, adil membagi tugas kelompok, dan menjaga kebersihan kelas.',
-          skor3: 'Berpartisipasi baik dalam diskusi dan menjaga kerapian tempat belajar.',
-          skor2: 'Mau bekerja sama hanya ketika diminta oleh guru atau anggota kelompok.',
-          skor1: 'Enggan terlibat dalam kerja kelompok dan kurang peduli pada kebersihan sekitar.',
+          aspek: 'Kolaborasi & Kepedulian (Gotong Royong)',
+          indikator: 'Bekerja sama secara adil dalam kelompok diskusi serta menjaga kebersihan dan ketertiban kelas.',
+          skor4: 'Aktif membantu teman yang kesulitan, membagi peran tugas secara adil, dan berinisiatif menjaga kebersihan kelas.',
+          skor3: 'Berpartisipasi baik dalam diskusi kelompok dan ikut menjaga kerapian tempat belajar.',
+          skor2: 'Mau bekerja sama hanya ketika diminta oleh guru atau ketua kelompok.',
+          skor1: 'Kurang terlibat dalam kerja kelompok dan kurang peduli terhadap kebersihan lingkungan belajar.',
+        },
+        {
+          aspek: 'Penalaran Kritis & Kesantunan Berpendapat',
+          indikator: 'Aktif bertanya atau menjawab pertanyaan dengan alasan bijak serta menghargai pendapat teman.',
+          skor4: 'Berani menyampaikan gagasan kritis dengan bahasa yang sangat santun dan selalu menghormati pendapat berbeda.',
+          skor3: 'Mau menanggapi pertanyaan guru/teman secara sopan sesuai topik pembahasan.',
+          skor2: 'Menyampaikan pendapat singkat apabila ditunjuk atau diberi pancingan oleh guru.',
+          skor1: 'Belum berani mengemukakan pendapat atau masih sering menyela pembicaraan teman.',
         },
       ],
-      jurnalObservasiKeterangan: `Guru mencatat kejadian sikap positif maupun perilaku yang perlu pembinaan pada jurnal observasi harian ${input.mapel} sebagai bahan tindak lanjut bersama wali murid.`,
+      jurnalObservasiKeterangan: `Guru mencatat kejadian sikap positif menonjol maupun perilaku yang memerlukan pembinaan pada jurnal observasi harian ${input.mapel}. Rumus Nilai Sikap = (Total Skor Perolehan ÷ 16) × 100 dengan kategori Sangat Baik (86–100), Baik (75–85), Cukup (60–74), dan Perlu Bimbingan (<60) sebagai dasar pembinaan karakter bersama wali murid.`,
     },
     lampiran3AsesmenFormatif: {
-      pengantar: `Asesmen formatif ${input.mapel} (${input.kelas}) mengukur keterampilan praktik, ketepatan penguasaan konsep, dan kualitas unjuk kerja murid pada materi "${input.materiPokok}".`,
+      pengantar: `Asesmen formatif ${input.mapel} (${input.kelas}) dilakukan secara autentik selama proses pembelajaran untuk mengukur ketepatan pemahaman konsep, kelancaran pelafalan/hafalan dalil, keterampilan praktik inti, serta kualitas unjuk kerja kelompok pada materi "${input.materiPokok}". Umpan balik diberikan langsung agar murid segera memperbaiki kekeliruannya.`,
       rubrikPraktik: [
         {
-          kriteria: 'Ketepatan Pemahaman & Pelafalan Konsep',
-          sangatBaik: `Menjelaskan konsep "${input.materiPokok}" dan melafalkan istilah/dalil terkait dengan sangat tepat.`,
-          baik: 'Menjelaskan konsep dan melafalkan istilah kunci dengan benar, terdapat 1 kekeliruan ringan.',
-          cukup: 'Mampu menjelaskan bagian inti materi dengan bimbingan sesekali dari guru.',
-          perluBimbingan: 'Masih kesulitan menjelaskan konsep dasar materi dan perlu pendampingan langsung.',
+          kriteria: 'Ketepatan Pemahaman Konsep Inti',
+          sangatBaik: `Menjelaskan konsep, tujuan, serta ketentuan utama "${input.materiPokok}" dengan sangat tepat dan runtut.`,
+          baik: 'Menjelaskan konsep inti materi dengan benar, terdapat 1 kekeliruan detail ringan.',
+          cukup: 'Mampu menjelaskan bagian pokok materi dengan pancingan dan bimbingan sesekali dari guru.',
+          perluBimbingan: 'Masih kesulitan menjelaskan konsep dasar materi dan memerlukan pendampingan langsung.',
         },
         {
-          kriteria: 'Keterampilan Praktik / Penerapan Materi',
-          sangatBaik: 'Mempraktikkan atau mendemonstrasikan tugas materi dengan runtut, percaya diri, dan tepat.',
-          baik: 'Mempraktikkan tugas sesuai langkah dengan cukup lancar dan sedikit arahan.',
-          cukup: 'Mempraktikkan sebagian langkah secara tepat namun masih ragu-ragu.',
-          perluBimbingan: 'Belum mampu mempraktikkan langkah inti tanpa bimbingan langkah demi langkah.',
+          kriteria: 'Ketepatan Pelafalan Dalil / Istilah Kunci',
+          sangatBaik: 'Melafalkan ayat, hadis, doa, atau istilah keislaman terkait materi dengan fasih, jelas, dan makhraj tepat.',
+          baik: 'Melafalkan bacaan dan istilah kunci dengan benar serta hanya sedikit kekeliruan panjang-pendek.',
+          cukup: 'Mampu membaca/melafalkan istilah inti dengan bimbingan contoh suara dari guru atau pasangan.',
+          perluBimbingan: 'Masih terbata-bata dalam melafalkan bacaan Arab/istilah kunci dan butuh latihan talqin.',
+        },
+        {
+          kriteria: 'Keterampilan Praktik / Simulasi Penerapan',
+          sangatBaik: 'Mempraktikkan urutan langkah atau simulasi keteladanan dengan sangat runtut, percaya diri, dan tepat.',
+          baik: 'Mempraktikkan tugas sesuai langkah kerja dengan cukup lancar dan sedikit arahan.',
+          cukup: 'Mempraktikkan sebagian langkah secara tepat namun masih tampak ragu-ragu.',
+          perluBimbingan: 'Belum mampu mempraktikkan langkah inti tanpa bimbingan langsung tahap demi tahap.',
         },
         {
           kriteria: 'Kualitas Karya / Penyelesaian LKPD Kelompok',
-          sangatBaik: 'Hasil kerja sangat lengkap, rapi, kreatif, dan mencerminkan kerja sama yang solid.',
-          baik: 'Hasil kerja lengkap dan rapi sesuai arahan tugas.',
-          cukup: 'Hasil kerja cukup terbaca namun masih ada bagian uraian yang belum lengkap.',
-          perluBimbingan: 'Tugas belum tuntas dan kurang rapi, memerlukan bimbingan penulisan/penyusunan.',
+          sangatBaik: 'Hasil kerja sangat lengkap, bersih, rapi, kreatif, serta mencerminkan kerja sama kelompok yang solid.',
+          baik: 'Hasil kerja lengkap, jelas terbaca, dan rapi sesuai arahan tugas.',
+          cukup: 'Hasil kerja cukup terbaca namun masih ada bagian uraian yang belum terisi tuntas.',
+          perluBimbingan: 'Tugas belum selesai dan kurang rapi, memerlukan bimbingan penulisan serta penyusunan.',
         },
       ],
       panduanPenilaianHarian:
-        'Nilai Formatif = (Total Skor Perolehan ÷ 12) × 100. Murid dinyatakan tuntas keterampilan apabila mencapai skor minimal 75 (kategori Baik).',
+        'Rumus Nilai Formatif = (Total Skor Perolehan ÷ 16) × 100. Konversi Predikat: 86–100 (Sangat Baik), 75–85 (Baik), 60–74 (Cukup), dan <60 (Perlu Bimbingan). Murid dinyatakan tuntas keterampilan apabila mencapai skor minimal 75 (kategori Baik); nilai < 75 mendapat bimbingan ulang.',
     },
     lampiran4AsesmenSumatif: {
-      pengantar: `Asesmen sumatif dilaksanakan pada akhir lingkup materi "${input.materiPokok}" (${input.mapel} ${input.kelas}) untuk mengukur ketercapaian seluruh Tujuan Pembelajaran.`,
+      pengantar: `Asesmen sumatif dilaksanakan selama 35 menit pada akhir lingkup materi "${input.materiPokok}" (${input.mapel} ${input.kelas}) untuk mengukur ketercapaian seluruh Tujuan Pembelajaran secara objektif melalui soal Pilihan Ganda dan Uraian HOTS berjenjang C1–C4.`,
       kisiKisi: [
         {
           no: 1,
-          indikator: `Menjelaskan pengertian dan unsur utama pada materi "${input.materiPokok}".`,
+          indikator: `Menjelaskan pengertian, tujuan, dan unsur utama pada materi "${input.materiPokok}".`,
           levelKognitif: 'C1 – C2 (Memahami)',
-          bentukSoal: 'Pilihan Ganda (No. 1–2)',
+          bentukSoal: 'Pilihan Ganda (No. 1)',
         },
         {
           no: 2,
-          indikator: `Mengidentifikasi dalil/landasan serta contoh penerapan "${input.materiPokok}" di sekolah dan rumah.`,
-          levelKognitif: 'C3 (Menerapkan)',
-          bentukSoal: 'Pilihan Ganda (No. 3–5) & Uraian (No. 1)',
+          indikator: `Menentukan landasan dalil Al-Qur’an atau Hadis serta adab belajar terkait "${input.materiPokok}".`,
+          levelKognitif: 'C2 (Memahami)',
+          bentukSoal: 'Pilihan Ganda (No. 2–3)',
         },
         {
           no: 3,
-          indikator: `Menganalisis hikmah dan solusi studi kasus terkait materi "${input.materiPokok}".`,
-          levelKognitif: 'C4 (Menganalisis)',
-          bentukSoal: 'Uraian HOTS (No. 2–3)',
+          indikator: `Mengidentifikasi contoh penerapan nilai "${input.materiPokok}" di sekolah dan kehidupan sehari-hari.`,
+          levelKognitif: 'C3 (Menerapkan)',
+          bentukSoal: 'Pilihan Ganda (No. 4–5) & Uraian (No. 1–2)',
+        },
+        {
+          no: 4,
+          indikator: `Menganalisis hikmah pembiasaan dan solusi studi kasus terkait materi "${input.materiPokok}".`,
+          levelKognitif: 'C4 (Menganalisis / HOTS)',
+          bentukSoal: 'Uraian HOTS (No. 3)',
         },
       ],
       soalPilihanGanda: [
@@ -2154,26 +2508,29 @@ export function buildSubjectAwareModuleTemplate(input: ModuleFormInput): Generat
         },
       ],
       rumusNilaiAkhir:
-        'Skor PG (5 soal × 10 = 50) + Skor Uraian (3 soal × 10 = 30) = Skor Maksimal 80. Nilai Akhir = (Total Skor Perolehan ÷ 80) × 100.',
+        'Skor PG (5 soal × 10 = 50) + Skor Uraian (3 soal × 10 = 30) = Skor Maksimal 80. Nilai Akhir = (Total Skor Perolehan ÷ 80) × 100. Batas ketuntasan KKTP ≥ 75; nilai < 75 mengikuti program remedial dan nilai ≥ 80 berhak memperoleh pengayaan.',
     },
     lampiran5Refleksi: {
-      pengantar: `Lembar refleksi dan umpan balik menjadi sarana guru dan murid ${input.kelas} meninjau pemahaman serta kualitas pembelajaran ${input.mapel}.`,
+      pengantar: `Lembar refleksi dan umpan balik menjadi sarana penting dalam pembelajaran mendalam (Deep Learning) bagi guru dan murid ${input.kelas} untuk meninjau pemahaman materi, pengalaman emosional saat belajar, serta kualitas kerja sama kelas pada mata pelajaran ${input.mapel}.`,
       refleksiPesertaDidik: [
-        `Bagian materi "${input.materiPokok}" manakah yang paling mudah kamu pahami hari ini?`,
-        'Keterampilan atau nilai kebaikan apa yang paling berkesan selama diskusi dan praktik di kelas?',
-        'Perbuatan baik nyata apa yang akan kamu biasakan mulai hari ini setelah mempelajari materi ini?',
-        'Adakah bagian bacaan, istilah, atau konsep yang masih ingin kamu tanyakan kepada guru?',
+        `Bagian materi "${input.materiPokok}" manakah yang paling mudah kamu pahami dan paling berkesan hari ini? Jelaskan alasannya!`,
+        'Keterampilan, bacaan, atau nilai kebaikan apa yang paling berhasil kamu kuasai selama diskusi dan praktik di kelas?',
+        'Kegiatan belajar mana (membaca dalil, diskusi kelompok, praktik/simulasi, atau kuis) yang paling membuatmu bersemangat?',
+        'Perbuatan baik nyata apa yang akan kamu biasakan di sekolah dan rumah mulai hari ini setelah mempelajari materi ini?',
+        'Adakah bagian bacaan, istilah keislaman, atau konsep materi yang masih ingin kamu tanyakan lebih lanjut kepada guru?',
       ],
       refleksiPendidik: [
-        `Apakah seluruh murid terlibat aktif selama proses Memahami, Mengaplikasikan, dan Refleksi pada mapel ${input.mapel}?`,
-        'Apakah alokasi waktu setiap langkah pertemuan sudah efektif dan berpihak pada kebutuhan murid?',
-        'Murid mana saja yang sudah tuntas KKTP dan siapa yang memerlukan penguatan remedial?',
-        'Perbaikan media atau strategi apa yang perlu disiapkan untuk materi selanjutnya?',
+        `Apakah seluruh murid terlibat aktif dan gembira selama fase Memahami, Mengaplikasikan, dan Refleksi pada mapel ${input.mapel}?`,
+        'Apakah alokasi waktu pada setiap tahapan kegiatan sudah efektif untuk mendampingi kebutuhan belajar murid yang beragam?',
+        'Media ajar atau aktivitas kelompok mana yang paling membantu murid memahami konsep inti pelajaran hari ini?',
+        'Murid mana saja yang sudah tuntas KKTP (≥ 75) dan siapa yang memerlukan penguatan melalui program remedial?',
+        'Perbaikan metode, alat peraga, atau strategi pendampingan apa yang perlu disiapkan untuk materi pertemuan berikutnya?',
       ],
       lembarUmpanBalikTeman: [
-        'Teman kelompok saya aktif berdiskusi dan membantu menjelaskan bagian materi yang belum dipahami.',
-        'Teman saya berbicara sopan dan menghargai perbedaan pendapat selama kegiatan kelas.',
-        'Kami menyelesaikan tugas LKPD dan proyek tepat waktu dengan pembagian peran yang adil.',
+        'Teman kelompok saya aktif berdiskusi dan membantu menjelaskan bagian materi yang belum dipahami dengan sabar.',
+        'Teman saya berbicara sopan dan menghargai perbedaan pendapat selama kegiatan pembelajaran berlangsung.',
+        'Teman saya mau berbagi tugas secara adil dan ikut menjaga kebersihan meja serta kerapian kelas.',
+        'Kami menyelesaikan seluruh tugas LKPD dan proyek kelompok tepat waktu dengan kerja sama yang solid.',
       ],
     },
     lampiran6MateriLengkap: {
@@ -2185,52 +2542,63 @@ export function buildSubjectAwareModuleTemplate(input: ModuleFormInput): Generat
         terjemahan: subj.terjemahan,
       },
       uraianMendalam: [
-        `Materi "${input.materiPokok}" dalam mata pelajaran ${input.mapel} (${input.fase} / ${input.kelas} Semester ${semText}) dirancang untuk membekali murid dengan pemahaman konseptual sekaligus penghayatan spiritual yang bermakna. Pada tahap awal, murid diajak mengenali definisi, ruang lingkup, serta landasan dalil yang menjadi pijakan ajaran Islam.`,
-        `Dalam implementasi pembelajaran mendalam (Deep Learning), murid tidak sekadar menghafal pengertian secara tekstual, melainkan mengaitkan makna materi "${input.materiPokok}" dengan situasi nyata yang ditemui di madrasah, keluarga, dan lingkungan teman sebaya. Proses tanya jawab, kerja kelompok, dan telaah studi kasus membantu murid menalar secara kritis dan bijaksana.`,
-        `Selanjutnya, guru memfasilitasi murid untuk menerjemahkan pemahaman tersebut ke dalam kebiasaan baik sehari-hari. Melalui pembiasaan yang konsisten, nilai-nilai dari materi "${input.materiPokok}" tertanam kuat menjadi bagian dari karakter pelajar yang beriman, berakhlak mulia, mandiri, dan menebarkan kasih sayang bagi sesama.`,
+        `Materi "${input.materiPokok}" dalam mata pelajaran ${input.mapel} (${input.fase} / ${input.kelas} Semester ${semText}) dirancang untuk membekali murid dengan pemahaman konseptual yang benar sekaligus penghayatan spiritual yang bermakna. Pada tahap awal, murid diajak mengenali pengertian pokok, ruang lingkup bahasan, serta landasan dalil Al-Qur’an maupun Hadis yang menjadi pijakan ajaran Islam.`,
+        `Dalam implementasi pembelajaran mendalam (Deep Learning), murid tidak sekadar menghafal pengertian secara tekstual, melainkan diajak menggali alasan, makna kandungan, serta hubungan materi "${input.materiPokok}" dengan pengalaman nyata di madrasah, keluarga, dan lingkungan teman sebaya. Proses diskusi kelompok, tanya jawab terbimbing, dan telaah studi kasus melatih murid bernalar kritis serta mengambil kesimpulan yang bijaksana.`,
+        `Selanjutnya, pemahaman konseptual diwujudkan melalui keterampilan praktik maupun pembiasaan langsung sesuai karakteristik mata pelajaran ${input.mapel}. Murid dilatih melafalkan istilah atau dalil secara tertib, melaksanakan urutan tata cara dengan teliti, serta meneladani nilai-nilai mulia yang terkandung di dalamnya melalui karya kreatif dan simulasi peran.`,
+        `Dengan pembiasaan yang konsisten di sekolah dan dipantau bersama orang tua di rumah, nilai-nilai dari materi "${input.materiPokok}" akan tertanam kuat menjadi bagian dari karakter pelajar yang beriman, bertakwa, jujur, mandiri, gemar bergotong royong, serta menebarkan kasih sayang bagi sesama.`,
       ],
-      tajwidAtauKonsepKunci: subj.kunciList,
-      implementasiKehidupan: subj.implementasiList,
+      tajwidAtauKonsepKunci: [
+        ...subj.kunciList,
+        `Keterpaduan Nilai & Karakter: Menjadikan pemahaman "${input.materiPokok}" sebagai dorongan amal saleh dan pengendalian diri dalam pergaulan.`,
+      ],
+      implementasiKehidupan: [
+        ...subj.implementasiList,
+        'Mengajak anggota keluarga di rumah saling mengingatkan dalam kebaikan dan menjaga konsistensi amal harian.',
+      ],
     },
     lampiran7MediaDigital: {
-      pengantar: `Pemanfaatan media digital mendukung pembelajaran ${input.mapel} secara visual, auditori, dan interaktif agar murid ${input.kelas} lebih cepat memahami dan mengamalkan materi "${input.materiPokok}".`,
+      pengantar: `Pemanfaatan media digital dalam pembelajaran ${input.mapel} (${input.kelas}) menerapkan pendekatan TPACK agar materi "${input.materiPokok}" tersaji secara visual, auditori, dan interaktif. Media dipilih secara selektif untuk membantu murid menghafal lafaz, memahami alur konsep, serta menguji pemahamannya secara menyenangkan.`,
       daftarMedia: [
         {
           namaMedia: `Slide & Poster Konsep "${input.materiPokok}"`,
           jenis: 'Media Visual Grafis',
-          kegunaanDalamKelas: 'Menyajikan peta konsep, poin kunci, serta ilustrasi penerapan materi ramah anak.',
+          kegunaanDalamKelas:
+            'Menyajikan peta konsep terstruktur, poin hukum/dalil kunci, serta ilustrasi penerapan perilaku ramah anak untuk diskusi kelompok.',
           tautanAtauSumber: 'Slide Presentasi Guru & Media Interaktif Kelas',
         },
         {
           namaMedia: `Audio / Video Pembelajaran ${input.mapel}`,
           jenis: 'Media Audio / Video',
-          kegunaanDalamKelas: 'Menghadirkan contoh pelafalan dalil, kisah teladan, atau demonstrasi praktik.',
+          kegunaanDalamKelas:
+            'Menghadirkan contoh pelafalan makhraj dalil, kisah keteladanan Islami, atau demonstrasi langkah praktik yang mudah ditiru murid.',
           tautanAtauSumber: 'Portal Pembelajaran Resmi Kemenag / Kemendikbudristek',
         },
         {
           namaMedia: 'Al-Qur’an & Referensi Keagamaan Digital Kemenag RI',
           jenis: 'Aplikasi / Web Referensi',
-          kegunaanDalamKelas: 'Menampilkan teks ayat, terjemahan resmi, dan rujukan materi sesuai kurikulum.',
+          kegunaanDalamKelas:
+            'Menampilkan teks ayat Al-Qur’an, terjemahan resmi Kemenag RI, dan rujukan materi sesuai kurikulum madrasah/sekolah.',
           tautanAtauSumber: 'https://quran.kemenag.go.id',
         },
         {
-          namaMedia: 'Kuis Interaktif & Kartu Evaluasi Digital',
+          namaMedia: 'Media Interaktif & Kuis Evaluasi Digital',
           jenis: 'Evaluasi Gamifikasi',
-          kegunaanDalamKelas: `Menguji pemahaman materi "${input.materiPokok}" secara cepat dan menyenangkan.`,
+          kegunaanDalamKelas: `Menguji penguasaan materi "${input.materiPokok}" melalui permainan kartu, simulasi kelas, dan kuis interaktif secara langsung.`,
           tautanAtauSumber: 'Media Pembelajaran Interaktif Terintegrasi Modul',
         },
       ],
       panduanPemanfaatanAman:
-        'Guru mendampingi penuh penggunaan perangkat digital di kelas, memastikan materi bebas konten negatif, dan menyeimbangkan aktivitas layar dengan diskusi langsung serta praktik nyata.',
+        'Guru mendampingi penuh penggunaan perangkat digital di ruang kelas, memastikan materi yang diakses bebas iklan maupun konten yang tidak sesuai usia anak, serta membatasi paparan layar maksimal 20–30% durasi jam pelajaran. Aktivitas digital selalu diseimbangkan dengan interaksi lisan tatap muka, praktik langsung, dan penulisan manual, serta disertai kartu cetak cadangan apabila internet/listrik bermasalah.',
     },
     lampiran8Lkpd: {
       judulLkpd: `Lembar Kerja Peserta Didik (LKPD) ${input.mapel}: ${input.materiPokok}`,
-      pengantar: `LKPD ini disusun agar murid ${input.kelas} Semester ${semText} dapat berlatih memahami konsep, menelaah dalil, dan merancang penerapan materi "${input.materiPokok}" secara aktif.`,
+      pengantar: `LKPD ${input.mapel} ini disusun berbasis pembelajaran aktif agar murid ${input.kelas} Semester ${semText} berlatih memahami konsep pokok, menelaah dalil, memecahkan studi kasus, dan merancang penerapan nyata materi "${input.materiPokok}" secara mandiri maupun berkelompok.`,
       petunjukBelajar: [
-        'Awali kegiatan belajar dengan membaca Basmalah dan doa memohon ilmu yang bermanfaat.',
-        'Tuliskan nama lengkap, kelas, dan nama kelompokmu pada tempat yang tersedia.',
-        'Bacalah setiap instruksi dengan teliti lalu diskusikan bersama anggota kelompok secara santun.',
-        'Kerjakan setiap tugas dengan jujur, rapi, dan penuh tanggung jawab.',
+        'Awali kegiatan belajar dengan membaca Basmalah dan doa memohon ilmu yang bermanfaat serta kemudahan berpikir.',
+        'Tuliskan identitas nama lengkap, kelas, dan nama anggota kelompokmu pada tabel identitas dengan rapi.',
+        'Bacalah setiap instruksi tugas secara teliti dan pahami maksud soal sebelum menuliskan jawaban.',
+        'Diskusikan bagian tugas kelompok secara santun, saling menghargai pendapat, dan membagi peran dengan adil.',
+        'Kerjakan tugas mandiri secara jujur, rapi, serta periksa kembali kelengkapan jawaban sebelum dikumpulkan kepada guru.',
       ],
       tugasPerPertemuan: Array.from({ length: meetingCount }, (_, idx) => ({
         nomor: idx + 1,
@@ -2242,58 +2610,63 @@ export function buildSubjectAwareModuleTemplate(input: ModuleFormInput): Generat
               : `Pertemuan 3 — Penguatan Refleksi & Komitmen Diri`,
         instruksi:
           idx === 0
-            ? `Diskusikan bersama kelompokmu poin-poin utama materi "${input.materiPokok}" dan tuliskan jawabannya!`
+            ? `Diskusikan bersama kelompokmu poin-poin utama materi "${input.materiPokok}" dan tuliskan jawabannya secara runtut!`
             : idx === 1
-              ? 'Analisis situasi berikut dan tuliskan langkah penerapan terbaik sesuai materi ajar!'
-              : 'Tuliskan rangkuman pembelajaran dan komitmen pembiasaan baik selama sepekan!',
+              ? 'Analisis situasi kehidupan sehari-hari berikut dan tuliskan langkah penerapan terbaik sesuai materi ajar!'
+              : 'Tuliskan rangkuman pembelajaran terpenting dan komitmen pembiasaan baik selama sepekan ke depan!',
         daftarSoal:
           idx === 0
             ? [
-                `Jelaskan dengan kalimat sederhana pengertian utama dari "${input.materiPokok}"!`,
-                'Tuliskan 2 konsep kunci atau dalil penting yang telah dipelajari hari ini!',
-                'Sebutkan 2 contoh perilaku baik yang mencerminkan materi tersebut di sekolah!',
+                `Jelaskan dengan bahasamu sendiri pengertian dan tujuan utama mempelajari "${input.materiPokok}"!`,
+                'Tuliskan 2 konsep kunci atau landasan dalil penting yang telah dipelajari hari ini beserta artinya!',
+                'Sebutkan 3 contoh perilaku nyata di sekolah dan rumah yang mencerminkan pemahaman materi tersebut!',
+                'Mengapa sikap disiplin, santun, dan jujur sangat berkaitan erat dengan materi hari ini?',
               ]
             : idx === 1
               ? [
-                  `Kasus 1: Bagaimana caramu menerapkan nilai "${input.materiPokok}" saat terjadi perbedaan pendapat di kelompok kelas?`,
-                  'Kasus 2: Tuliskan 2 kebiasaan harian di rumah yang ingin kamu perbaiki sesuai pelajaran hari ini!',
-                  `Proyek Mini: Buatlah 1 slogan/kalimat ajakan kebaikan bertema "${input.materiPokok}"!`,
+                  `Kasus 1: Bagaimana caramu menerapkan nilai "${input.materiPokok}" saat terjadi perbedaan pendapat atau perselisihan di kelompok kelas?`,
+                  'Kasus 2: Tuliskan 2 kebiasaan harian di rumah yang ingin kamu tingkatkan agar sesuai dengan tuntunan pelajaran hari ini!',
+                  'Diskusi Praktik: Susunlah langkah-langkah penerapan materi secara urut bersama teman kelompokmu!',
+                  `Proyek Mini: Buatlah 1 slogan kalimat ajakan kebaikan atau peta konsep ringkas bertema "${input.materiPokok}"!`,
                 ]
               : [
-                  `Apa hal terpenting yang kamu pelajari selama membahas "${input.materiPokok}"?`,
-                  'Tuliskan 3 langkah pembiasaan nyata di sekolah dan rumah mulai pekan ini!',
-                  'Berikan umpan balik positif atas kerja sama anggota kelompokmu!',
+                  `Apa hal terpenting dan paling bermakna yang kamu pelajari selama membahas "${input.materiPokok}"?`,
+                  'Tuliskan 3 langkah pembiasaan nyata di sekolah dan rumah yang akan kamu jalankan mulai pekan ini!',
+                  'Tuliskan satu tantangan dalam mengamalkan materi ini dan bagaimana cara kamu mengatasinya!',
+                  'Berikan umpan balik positif atas kekompakan dan kerja sama anggota kelompokmu!',
                 ],
-        catatanJawaban: `Tuliskan jawaban secara rapi pada lembar kerja atau buku tugas ${input.mapel}.`,
+        catatanJawaban: `Tuliskan jawaban secara lengkap dan rapi pada ruang kerja di bawah ini atau di buku tugas ${input.mapel}.`,
       })),
       rubrikPenilaianLkpd:
-        'Ketepatan Isi & Pemahaman Konsep (40%), Kerapian & Kejelasan Penyajian (30%), Kerja Sama & Sikap Jujur (30%).',
+        'Ketepatan Isi & Pemahaman Konsep (40%): ketepatan jawaban dan analisis kasus; Kerapian & Kejelasan Penyajian (30%): kelengkapan tulisan, tata bahasa, dan kerapian karya; Kerja Sama & Sikap Jujur (30%): kontribusi kelompok dan kemandirian mengerjakan (KKTP ≥ 75).',
     },
     lampiran9PengayaanRemedial: {
-      pengantar: `Program pengayaan dan remedial disusun sebagai layanan berdiferensiasi pada mata pelajaran ${input.mapel} (${input.kelas}) agar seluruh murid mencapai ketuntasan optimal.`,
+      pengantar: `Program pengayaan dan remedial merupakan layanan pembelajaran berdiferensiasi pada mata pelajaran ${input.mapel} (${input.kelas} ${input.jenjang}) setelah guru menganalisis hasil asesmen formatif, LKPD, dan evaluasi sumatif. Layanan ini memastikan seluruh murid tertuntaskan kompetensinya sesuai kemampuan masing-masing.`,
       programPengayaan: {
-        sasaran: 'Murid yang telah mencapai atau melampaui KKTP (nilai ≥ 80).',
-        tujuan: `Memperdalam pemahaman, hafalan dalil, dan kepemimpinan teladan terkait materi "${input.materiPokok}".`,
+        sasaran: 'Murid yang telah mencapai atau melampaui Kriteria Ketercapaian Tujuan Pembelajaran (nilai ≥ 80).',
+        tujuan: `Memperdalam pemahaman konseptual, hafalan dalil, kreativitas literasi keislaman, dan kepemimpinan teladan terkait materi "${input.materiPokok}".`,
         kegiatan: [
-          'Menghafalkan dalil utama beserta terjemahannya dengan bacaan yang tartil dan fasih.',
-          `Membuat ringkasan kreatif atau poster mini bertema "${input.materiPokok}".`,
-          'Menjadi tutor sebaya membantu teman yang masih berlatih memahami konsep dasar.',
-          'Mengisi jurnal pembiasaan kebaikan harian selama satu pekan di rumah.',
+          'Menghafalkan dalil utama beserta terjemahannya dengan bacaan yang tartil, jelas, dan fasih.',
+          `Membuat ringkasan kreatif, peta konsep, atau poster mini ajakan kebaikan bertema "${input.materiPokok}".`,
+          'Bertindak sebagai tutor sebaya membantu teman yang masih berlatih membaca lafaz atau memahami konsep dasar.',
+          'Mengisi jurnal pembiasaan kebaikan harian selama satu pekan di rumah dengan pemantauan orang tua.',
+          'Menceritakan kembali hikmah materi atau keteladanan Islami pada kegiatan pembiasaan pagi kelas.',
         ],
         pelaksanaan:
-          'Dilaksanakan melalui penugasan mandiri terstruktur tanpa membebani murid serta diberi apresiasi bintang prestasi.',
+          'Dilaksanakan melalui penugasan mandiri terstruktur atau proyek literasi pada waktu khusus tanpa membebani murid serta diberikan apresiasi bintang prestasi.',
       },
       programRemedial: {
         sasaran: 'Murid yang belum mencapai Kriteria Ketercapaian Tujuan Pembelajaran (nilai < 75).',
-        tujuan: `Membantu murid menguasai kompetensi inti dan contoh penerapan sederhana materi "${input.materiPokok}".`,
+        tujuan: `Membantu murid menguasai kompetensi inti, istilah/bacaan pokok, dan contoh penerapan sederhana materi "${input.materiPokok}".`,
         kegiatan: [
-          'Bimbingan kelompok kecil (3–5 murid) dengan penjelasan ulang bertahap menggunakan contoh konkret.',
-          'Permainan kartu konsep berpasangan antara istilah inti dan maknanya.',
-          'Latihan menjawab soal dasar dengan penyederhanaan kalimat serta pendampingan guru.',
-          'Umpan balik positif dan motivasi atas setiap kemajuan belajar murid.',
+          'Bimbingan kelompok kecil (3–5 murid) dengan penjelasan ulang bertahap menggunakan media visual konkret.',
+          'Permainan kartu konsep berpasangan antara istilah inti, bacaan dalil, dan maknanya secara bertahap.',
+          'Pendampingan pelafalan bacaan Arab atau urutan tata cara praktik dengan metode talqin perlahan.',
+          'Latihan menjawab ulang soal evaluasi inti menggunakan kalimat petunjuk yang disederhanakan serta bimbingan guru.',
+          'Umpan balik positif dan penguatan motivasi atas setiap kemajuan belajar yang ditunjukkan murid.',
         ],
         pelaksanaan:
-          'Dilaksanakan di luar jam inti atau sesi penguatan khusus hingga murid mencapai ketuntasan minimal kategori Cakap.',
+          'Dilaksanakan di luar jam pelajaran inti atau pada sesi penguatan khusus selama 20–30 menit hingga murid mencapai ketuntasan minimal kategori Cakap (nilai ≥ 75).',
       },
       kolomRekap: ['No', 'Nama Murid', 'Nilai Awal', 'Jenis Layanan (Remedial/Pengayaan)', 'Bentuk Kegiatan', 'Nilai Akhir & Ket.'],
     },
@@ -2302,6 +2675,7 @@ export function buildSubjectAwareModuleTemplate(input: ModuleFormInput): Generat
         ...subj.glosariumExtra,
         { istilah: 'Capaian Pembelajaran (CP)', penjelasan: 'Kompetensi pembelajaran yang harus dicapai murid pada setiap fase perkembangan dalam Kurikulum Merdeka.' },
         { istilah: 'Tujuan Pembelajaran (TP)', penjelasan: 'Penjabaran kompetensi spesifik yang ingin dicapai murid dalam satu atau beberapa pertemuan.' },
+        { istilah: 'Alur Tujuan Pembelajaran (ATP)', penjelasan: 'Rangkaian tujuan pembelajaran yang tersusun secara sistematis dan logis dari awal hingga akhir fase atau pertemuan.' },
         { istilah: 'Deep Learning', penjelasan: 'Pendekatan pembelajaran mendalam yang memadukan kesadaran penuh (mindful), kebermaknaan (meaningful), dan kegembiraan (joyful).' },
         { istilah: 'KKTP', penjelasan: 'Kriteria Ketercapaian Tujuan Pembelajaran sebagai tolok ukur ketercapaian kompetensi murid pada Kurikulum Merdeka.' },
         { istilah: 'LKPD', penjelasan: 'Lembar Kerja Peserta Didik yang memandu aktivitas eksplorasi, latihan, dan refleksi murid secara terstruktur.' },

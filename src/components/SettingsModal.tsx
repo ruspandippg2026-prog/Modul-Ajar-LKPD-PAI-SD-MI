@@ -1,5 +1,5 @@
 import React from 'react';
-import { Loader2, Sliders, Sparkles, X } from 'lucide-react';
+import { Loader2, RefreshCw, Sliders, Sparkles, X } from 'lucide-react';
 import {
   FASE_KELAS_OPTIONS,
   MAPEL_BY_JENJANG,
@@ -8,6 +8,7 @@ import {
   PROFIL_RAHMATAN_OPTIONS,
   getDefaultTopicForSelection,
   getSuggestedAlokasi,
+  getSuggestedAlurTujuanPembelajaran,
   getSuggestedCapaianPembelajaran,
   getSuggestedTopics,
   getSuggestedTujuanPembelajaran,
@@ -64,12 +65,55 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     nextMapel: string,
     nextFase: 'Fase A' | 'Fase B' | 'Fase C',
     nextKelas: string,
+    nextSemester: SemesterType,
+    nextPertemuan: PertemuanCount,
+    nextJenjang: JenjangType,
     nextTopic: string,
   ) => ({
     materiPokok: nextTopic,
     capaianPembelajaran: getSuggestedCapaianPembelajaran(nextMapel, nextFase, nextKelas, nextTopic),
-    tujuanPembelajaran: getSuggestedTujuanPembelajaran(nextMapel, nextKelas, nextTopic),
+    tujuanPembelajaran: getSuggestedTujuanPembelajaran(nextMapel, nextKelas, nextTopic, nextJenjang),
+    alurTujuanPembelajaran: getSuggestedAlurTujuanPembelajaran(
+      nextMapel,
+      nextFase,
+      nextKelas,
+      nextSemester,
+      nextPertemuan,
+      nextTopic,
+    ),
   });
+
+  const isAutoSyncedField = (currentText: string | undefined, expectedAutoText: string, legacyPrefix?: string) => {
+    const cur = (currentText || '').trim();
+    if (!cur) return true;
+    if (cur === expectedAutoText.trim()) return true;
+    if (legacyPrefix && cur.startsWith(legacyPrefix)) return true;
+    return false;
+  };
+
+  const getCurrentAutoSnapshots = () => {
+    const autoCp = getSuggestedCapaianPembelajaran(
+      value.mapel,
+      value.fase,
+      value.kelas,
+      value.materiPokok,
+    );
+    const autoTp = getSuggestedTujuanPembelajaran(
+      value.mapel,
+      value.kelas,
+      value.materiPokok,
+      value.jenjang,
+    );
+    const autoAtp = getSuggestedAlurTujuanPembelajaran(
+      value.mapel,
+      value.fase,
+      value.kelas,
+      value.semester,
+      value.pertemuanCount,
+      value.materiPokok,
+    );
+    return { autoCp, autoTp, autoAtp };
+  };
 
   const handleJenjangChange = (jenjang: JenjangType) => {
     const nextList = MAPEL_BY_JENJANG[jenjang];
@@ -80,11 +124,47 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         ...value,
         jenjang,
         mapel: nextMapel,
-        ...buildTopicUpdates(nextMapel, value.fase, value.kelas, nextTopic),
+        ...buildTopicUpdates(
+          nextMapel,
+          value.fase,
+          value.kelas,
+          value.semester,
+          value.pertemuanCount,
+          jenjang,
+          nextTopic,
+        ),
       });
       return;
     }
-    onChange({ ...value, jenjang, mapel: nextMapel });
+
+    const { autoCp, autoTp, autoAtp } = getCurrentAutoSnapshots();
+    const nextAuto = buildTopicUpdates(
+      nextMapel,
+      value.fase,
+      value.kelas,
+      value.semester,
+      value.pertemuanCount,
+      jenjang,
+      value.materiPokok,
+    );
+    onChange({
+      ...value,
+      jenjang,
+      mapel: nextMapel,
+      ...(isAutoSyncedField(value.capaianPembelajaran, autoCp)
+        ? { capaianPembelajaran: nextAuto.capaianPembelajaran }
+        : {}),
+      ...(isAutoSyncedField(
+        value.tujuanPembelajaran,
+        autoTp,
+        'Murid mampu menjelaskan arti lima Asmaulhusna',
+      )
+        ? { tujuanPembelajaran: nextAuto.tujuanPembelajaran }
+        : {}),
+      ...(isAutoSyncedField(value.alurTujuanPembelajaran, autoAtp)
+        ? { alurTujuanPembelajaran: nextAuto.alurTujuanPembelajaran }
+        : {}),
+    });
   };
 
   const handleMapelChange = (nextMapel: string) => {
@@ -92,7 +172,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     onChange({
       ...value,
       mapel: nextMapel,
-      ...buildTopicUpdates(nextMapel, value.fase, value.kelas, nextTopic),
+      ...buildTopicUpdates(
+        nextMapel,
+        value.fase,
+        value.kelas,
+        value.semester,
+        value.pertemuanCount,
+        value.jenjang,
+        nextTopic,
+      ),
     });
   };
 
@@ -103,14 +191,39 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     const nextTopic = isUsingSuggested
       ? getDefaultTopicForSelection(value.mapel, kelas, value.semester)
       : value.materiPokok;
+    const { autoCp, autoTp, autoAtp } = getCurrentAutoSnapshots();
+    const nextAuto = buildTopicUpdates(
+      value.mapel,
+      nextFase,
+      kelas,
+      value.semester,
+      value.pertemuanCount,
+      value.jenjang,
+      nextTopic,
+    );
+
     onChange({
       ...value,
       kelas,
       fase: nextFase,
       alokasiWaktu: getSuggestedAlokasi(value.pertemuanCount, kelas),
       ...(isUsingSuggested
-        ? buildTopicUpdates(value.mapel, nextFase, kelas, nextTopic)
-        : {}),
+        ? nextAuto
+        : {
+            ...(isAutoSyncedField(value.capaianPembelajaran, autoCp)
+              ? { capaianPembelajaran: nextAuto.capaianPembelajaran }
+              : {}),
+            ...(isAutoSyncedField(
+              value.tujuanPembelajaran,
+              autoTp,
+              'Murid mampu menjelaskan arti lima Asmaulhusna',
+            )
+              ? { tujuanPembelajaran: nextAuto.tujuanPembelajaran }
+              : {}),
+            ...(isAutoSyncedField(value.alurTujuanPembelajaran, autoAtp)
+              ? { alurTujuanPembelajaran: nextAuto.alurTujuanPembelajaran }
+              : {}),
+          }),
     });
   };
 
@@ -119,27 +232,123 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     const nextTopic = isUsingSuggested
       ? getDefaultTopicForSelection(value.mapel, value.kelas, semester)
       : value.materiPokok;
+    const { autoCp, autoTp, autoAtp } = getCurrentAutoSnapshots();
+    const nextAuto = buildTopicUpdates(
+      value.mapel,
+      value.fase,
+      value.kelas,
+      semester,
+      value.pertemuanCount,
+      value.jenjang,
+      nextTopic,
+    );
+
     onChange({
       ...value,
       semester,
       ...(isUsingSuggested
-        ? buildTopicUpdates(value.mapel, value.fase, value.kelas, nextTopic)
-        : {}),
+        ? nextAuto
+        : {
+            ...(isAutoSyncedField(value.capaianPembelajaran, autoCp)
+              ? { capaianPembelajaran: nextAuto.capaianPembelajaran }
+              : {}),
+            ...(isAutoSyncedField(
+              value.tujuanPembelajaran,
+              autoTp,
+              'Murid mampu menjelaskan arti lima Asmaulhusna',
+            )
+              ? { tujuanPembelajaran: nextAuto.tujuanPembelajaran }
+              : {}),
+            ...(isAutoSyncedField(value.alurTujuanPembelajaran, autoAtp)
+              ? { alurTujuanPembelajaran: nextAuto.alurTujuanPembelajaran }
+              : {}),
+          }),
     });
   };
 
   const handleSelectTopic = (topic: string) => {
     onChange({
       ...value,
-      ...buildTopicUpdates(value.mapel, value.fase, value.kelas, topic),
+      ...buildTopicUpdates(
+        value.mapel,
+        value.fase,
+        value.kelas,
+        value.semester,
+        value.pertemuanCount,
+        value.jenjang,
+        topic,
+      ),
     });
   };
 
+  const handleMateriPokokChange = (nextTopic: string) => {
+    const { autoCp, autoTp, autoAtp } = getCurrentAutoSnapshots();
+    const nextAuto = buildTopicUpdates(
+      value.mapel,
+      value.fase,
+      value.kelas,
+      value.semester,
+      value.pertemuanCount,
+      value.jenjang,
+      nextTopic,
+    );
+
+    onChange({
+      ...value,
+      materiPokok: nextTopic,
+      ...(isAutoSyncedField(
+        value.capaianPembelajaran,
+        autoCp,
+        'Murid memahami beberapa asmaulhusna',
+      )
+        ? { capaianPembelajaran: nextAuto.capaianPembelajaran }
+        : {}),
+      ...(isAutoSyncedField(
+        value.tujuanPembelajaran,
+        autoTp,
+        'Murid mampu menjelaskan arti lima Asmaulhusna',
+      )
+        ? { tujuanPembelajaran: nextAuto.tujuanPembelajaran }
+        : {}),
+      ...(isAutoSyncedField(value.alurTujuanPembelajaran, autoAtp)
+        ? { alurTujuanPembelajaran: nextAuto.alurTujuanPembelajaran }
+        : {}),
+    });
+  };
+
+  const handleSyncCpTpAtp = () => {
+    onChange({
+      ...value,
+      ...buildTopicUpdates(
+        value.mapel,
+        value.fase,
+        value.kelas,
+        value.semester,
+        value.pertemuanCount,
+        value.jenjang,
+        value.materiPokok,
+      ),
+    });
+    onNotify?.('CP, TP, dan ATP disinkronkan otomatis sesuai mapel, topik, kelas, dan pertemuan.');
+  };
+
   const handlePertemuanChange = (pertemuanCount: PertemuanCount) => {
+    const { autoAtp } = getCurrentAutoSnapshots();
+    const nextAtp = getSuggestedAlurTujuanPembelajaran(
+      value.mapel,
+      value.fase,
+      value.kelas,
+      value.semester,
+      pertemuanCount,
+      value.materiPokok,
+    );
     onChange({
       ...value,
       pertemuanCount,
       alokasiWaktu: getSuggestedAlokasi(pertemuanCount, value.kelas),
+      ...(isAutoSyncedField(value.alurTujuanPembelajaran, autoAtp)
+        ? { alurTujuanPembelajaran: nextAtp }
+        : {}),
     });
   };
 
@@ -393,7 +602,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <input
               type="text"
               value={value.materiPokok}
-              onChange={(e) => onChange({ ...value, materiPokok: e.target.value })}
+              onChange={(e) => handleMateriPokokChange(e.target.value)}
               className="w-full p-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none font-medium"
             />
             <div className="mt-2 flex flex-wrap gap-1.5">
@@ -414,14 +623,56 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           </div>
 
-          <div>
-            <label className="block font-bold text-slate-700 mb-1.5">Capaian Pembelajaran (CP)</label>
-            <textarea
-              rows={2}
-              value={value.capaianPembelajaran}
-              onChange={(e) => onChange({ ...value, capaianPembelajaran: e.target.value })}
-              className="w-full p-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-            />
+          <div className="space-y-3 bg-slate-50/80 p-4 rounded-2xl border border-slate-200">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-bold text-emerald-900 text-xs">
+                Perangkat CP, TP &amp; ATP (Otomatis Mengikuti Mapel &amp; Materi)
+              </span>
+              <button
+                type="button"
+                onClick={handleSyncCpTpAtp}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white hover:bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-bold transition cursor-pointer"
+              >
+                <RefreshCw className="w-3 h-3" />
+                <span>Sinkronkan CP, TP &amp; ATP</span>
+              </button>
+            </div>
+
+            <div>
+              <label className="block font-bold text-slate-700 mb-1.5">Capaian Pembelajaran (CP)</label>
+              <textarea
+                rows={2}
+                value={value.capaianPembelajaran}
+                onChange={(e) => onChange({ ...value, capaianPembelajaran: e.target.value })}
+                className="w-full p-2.5 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">Tujuan Pembelajaran (TP)</label>
+              <p className="text-[11px] text-slate-500 mb-1.5">
+                Satu poin Tujuan Pembelajaran per baris. Otomatis diperbarui saat mapel, kelas, atau materi diganti.
+              </p>
+              <textarea
+                rows={4}
+                value={value.tujuanPembelajaran}
+                onChange={(e) => onChange({ ...value, tujuanPembelajaran: e.target.value })}
+                className="w-full p-2.5 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none leading-relaxed"
+              />
+            </div>
+
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">Alur Tujuan Pembelajaran (ATP)</label>
+              <p className="text-[11px] text-slate-500 mb-1.5">
+                Tahapan alur belajar berurutan (1 tahap per baris) sesuai mapel, materi, dan jumlah pertemuan ({value.pertemuanCount}x).
+              </p>
+              <textarea
+                rows={4}
+                value={value.alurTujuanPembelajaran || ''}
+                onChange={(e) => onChange({ ...value, alurTujuanPembelajaran: e.target.value })}
+                className="w-full p-2.5 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none leading-relaxed"
+              />
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

@@ -257,14 +257,28 @@ export const InteractiveMediaView: React.FC<InteractiveMediaViewProps> = ({
     const tujuanList =
       content.desainPembelajaran?.tujuanPembelajaran?.length > 0
         ? content.desainPembelajaran.tujuanPembelajaran
-        : [input.tujuanPembelajaran].filter(Boolean);
+        : (input.tujuanPembelajaran || '')
+            .split(/\r?\n/)
+            .map((s) => s.trim())
+            .filter(Boolean);
+    const atpList =
+      content.desainPembelajaran?.alurTujuanPembelajaran &&
+      content.desainPembelajaran.alurTujuanPembelajaran.length > 0
+        ? content.desainPembelajaran.alurTujuanPembelajaran
+        : (input.alurTujuanPembelajaran || '')
+            .split(/\r?\n/)
+            .map((s) => s.trim())
+            .filter(Boolean);
 
     const summaryText = [
       `Mata Pelajaran: ${input.mapel}`,
       `Jenjang / Kelas: ${input.jenjang} ${input.kelas} (${input.fase}) - Semester ${input.semester}`,
       `Materi Pokok: ${input.materiPokok}`,
       tujuanList.length > 0
-        ? `Tujuan Pembelajaran:\n${tujuanList.map((tp, idx) => `${idx + 1}. ${tp}`).join('\n')}`
+        ? `Tujuan Pembelajaran (TP):\n${tujuanList.map((tp, idx) => `${idx + 1}. ${tp}`).join('\n')}`
+        : '',
+      atpList.length > 0
+        ? `Alur Tujuan Pembelajaran (ATP):\n${atpList.map((atp, idx) => `${idx + 1}. ${atp}`).join('\n')}`
         : '',
     ]
       .filter(Boolean)

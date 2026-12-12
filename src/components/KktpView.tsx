@@ -35,6 +35,12 @@ export const KktpView: React.FC<KktpViewProps> = ({
   const handleRegenerateKktpAI = async () => {
     setLoadingAi(true);
     try {
+      const lightweightInput: ModuleFormInput = {
+        ...input,
+        teacherSignature: '',
+        headmasterSignature: '',
+        schoolStamp: '',
+      };
       const res = await fetch('/api/generate-kktp', {
         method: 'POST',
         headers: {
@@ -42,19 +48,25 @@ export const KktpView: React.FC<KktpViewProps> = ({
           Authorization: `Bearer ${authToken}`,
         },
         body: JSON.stringify({
-          input,
+          input: lightweightInput,
           tujuanPembelajaran: content.desainPembelajaran.tujuanPembelajaran,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        onNotify(data.error || 'Gagal menyusun ulang KKTP dengan AI.');
+      const rawText = await res.text();
+      let data: { kktp?: KktpData; error?: string } = {};
+      try {
+        data = rawText ? (JSON.parse(rawText) as { kktp?: KktpData; error?: string }) : {};
+      } catch {
+        data = {};
+      }
+      if (!res.ok || !data.kktp) {
+        onNotify(data.error || 'Gagal menyusun ulang KKTP dengan AI. Silakan coba beberapa saat lagi.');
         return;
       }
       onUpdateKktp(data.kktp);
       onNotify(`KKTP otomatis berhasil disusun sesuai materi "${input.materiPokok}".`);
     } catch {
-      onNotify('Terjadi gangguan jaringan saat menyusun KKTP.');
+      onNotify('Terjadi gangguan koneksi saat menyusun KKTP. Silakan coba lagi.');
     } finally {
       setLoadingAi(false);
     }
