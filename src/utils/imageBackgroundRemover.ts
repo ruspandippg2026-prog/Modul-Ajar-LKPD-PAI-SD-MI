@@ -266,12 +266,12 @@ function despeckleAlpha(
 
     // Stray spot touching or near photo border far from main body
     const nearBorder =
-      c.cx < width * 0.06 ||
-      c.cx > width * 0.94 ||
-      c.cy < height * 0.06 ||
-      c.cy > height * 0.94;
+      c.cx < width * 0.03 ||
+      c.cx > width * 0.97 ||
+      c.cy < height * 0.03 ||
+      c.cy > height * 0.97;
     const distFromCore = Math.hypot((c.cx - coreX) / Math.max(1, width), (c.cy - coreY) / Math.max(1, height));
-    const isEdgeStain = hasCore && nearBorder && distFromCore > 0.36 && area < Math.max(90, largestSize * 0.04);
+    const isEdgeStain = hasCore && nearBorder && distFromCore > 0.42 && area < Math.max(40, largestSize * 0.02);
 
     if (isTinyDust || isFaintSmudge || isWeakArtifact || isEdgeStain) {
       for (let k = 0; k < area; k++) {

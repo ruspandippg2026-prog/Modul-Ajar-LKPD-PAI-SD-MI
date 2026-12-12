@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Loader2, RefreshCw, Sliders, Sparkles, X } from 'lucide-react';
 import {
   FASE_KELAS_OPTIONS,
@@ -14,6 +14,8 @@ import {
   getSuggestedTujuanPembelajaran,
   isBahasaArabMapel,
   normalizeDimensiProfilLulusan,
+  parseModuleLines,
+  syncAtpListForPertemuan,
 } from '../data/paiCurriculum';
 import type {
   JenjangType,
@@ -24,29 +26,39 @@ import type {
 } from '../types/module';
 import { type SignatureAssetKey, SignatureUploadPanel } from './SignatureUploadPanel';
 
+export interface AppliedCurriculumSnapshot {
+  jenjang: JenjangType;
+  mapel: string;
+  kelas: string;
+  semester: SemesterType;
+  pertemuanCount: PertemuanCount;
+  materiPokok: string;
+  capaianPembelajaran: string;
+  tujuanPembelajaran: string;
+  alurTujuanPembelajaran: string;
+}
+
 interface SettingsModalProps {
   open: boolean;
   value: ModuleFormInput;
+  appliedSnapshot: AppliedCurriculumSnapshot;
   generating: boolean;
   isNewModuleDraft?: boolean;
-  willRebuildContent?: boolean;
-  onChange: (next: ModuleFormInput) => void;
   onSaveSignatureAsset: (key: SignatureAssetKey, dataUrl: string) => Promise<void> | void;
   onSavePlacements: (next: SignaturePlacementMap, immediate?: boolean) => void;
   onApplySignatures: () => Promise<void> | void;
   onNotify?: (msg: string) => void;
   onClose: () => void;
-  onApplyOnly: () => void;
-  onApplyAndGenerateAI: () => void;
+  onApplyOnly: (draft: ModuleFormInput) => void;
+  onApplyAndGenerateAI: (draft: ModuleFormInput) => void;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   open,
   value,
+  appliedSnapshot,
   generating,
   isNewModuleDraft = false,
-  willRebuildContent = false,
-  onChange,
   onSaveSignatureAsset,
   onSavePlacements,
   onApplySignatures,
@@ -55,11 +67,50 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onApplyOnly,
   onApplyAndGenerateAI,
 }) => {
+  const [draft, setDraft] = useState<ModuleFormInput>(value);
+  const wasOpenRef = useRef(false);
+
+  useEffect(() => {
+    if (open && !wasOpenRef.current) {
+      setDraft(value);
+    }
+    wasOpenRef.current = open;
+  }, [open, value]);
+
+  useEffect(() => {
+    if (!open) return;
+    setDraft((prev) => ({
+      ...prev,
+      teacherSignature: value.teacherSignature,
+      headmasterSignature: value.headmasterSignature,
+      schoolStamp: value.schoolStamp,
+      signaturePlacements: value.signaturePlacements,
+    }));
+  }, [
+    open,
+    value.teacherSignature,
+    value.headmasterSignature,
+    value.schoolStamp,
+    value.signaturePlacements,
+  ]);
+
   if (!open) return null;
 
-  const mapelList = MAPEL_BY_JENJANG[value.jenjang];
-  const suggestedTopics = getSuggestedTopics(value.mapel, value.kelas, value.semester);
-  const isArabic = isBahasaArabMapel(value.mapel);
+  const willRebuildContent =
+    isNewModuleDraft ||
+    draft.jenjang !== appliedSnapshot.jenjang ||
+    draft.mapel !== appliedSnapshot.mapel ||
+    draft.kelas !== appliedSnapshot.kelas ||
+    draft.semester !== appliedSnapshot.semester ||
+    draft.pertemuanCount !== appliedSnapshot.pertemuanCount ||
+    draft.materiPokok.trim() !== appliedSnapshot.materiPokok.trim() ||
+    draft.capaianPembelajaran.trim() !== appliedSnapshot.capaianPembelajaran.trim() ||
+    draft.tujuanPembelajaran.trim() !== appliedSnapshot.tujuanPembelajaran.trim() ||
+    (draft.alurTujuanPembelajaran || '').trim() !== appliedSnapshot.alurTujuanPembelajaran.trim();
+
+  const mapelList = MAPEL_BY_JENJANG[draft.jenjang];
+  const suggestedTopics = getSuggestedTopics(draft.mapel, draft.kelas, draft.semester);
+  const isArabic = isBahasaArabMapel(draft.mapel);
 
   const buildTopicUpdates = (
     nextMapel: string,
@@ -93,43 +144,43 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   const getCurrentAutoSnapshots = () => {
     const autoCp = getSuggestedCapaianPembelajaran(
-      value.mapel,
-      value.fase,
-      value.kelas,
-      value.materiPokok,
+      draft.mapel,
+      draft.fase,
+      draft.kelas,
+      draft.materiPokok,
     );
     const autoTp = getSuggestedTujuanPembelajaran(
-      value.mapel,
-      value.kelas,
-      value.materiPokok,
-      value.jenjang,
+      draft.mapel,
+      draft.kelas,
+      draft.materiPokok,
+      draft.jenjang,
     );
     const autoAtp = getSuggestedAlurTujuanPembelajaran(
-      value.mapel,
-      value.fase,
-      value.kelas,
-      value.semester,
-      value.pertemuanCount,
-      value.materiPokok,
+      draft.mapel,
+      draft.fase,
+      draft.kelas,
+      draft.semester,
+      draft.pertemuanCount,
+      draft.materiPokok,
     );
     return { autoCp, autoTp, autoAtp };
   };
 
   const handleJenjangChange = (jenjang: JenjangType) => {
     const nextList = MAPEL_BY_JENJANG[jenjang];
-    const nextMapel = nextList.includes(value.mapel) ? value.mapel : nextList[0];
-    if (nextMapel !== value.mapel) {
-      const nextTopic = getDefaultTopicForSelection(nextMapel, value.kelas, value.semester);
-      onChange({
-        ...value,
+    const nextMapel = nextList.includes(draft.mapel) ? draft.mapel : nextList[0];
+    if (nextMapel !== draft.mapel) {
+      const nextTopic = getDefaultTopicForSelection(nextMapel, draft.kelas, draft.semester);
+      setDraft({
+        ...draft,
         jenjang,
         mapel: nextMapel,
         ...buildTopicUpdates(
           nextMapel,
-          value.fase,
-          value.kelas,
-          value.semester,
-          value.pertemuanCount,
+          draft.fase,
+          draft.kelas,
+          draft.semester,
+          draft.pertemuanCount,
           jenjang,
           nextTopic,
         ),
@@ -140,45 +191,45 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     const { autoCp, autoTp, autoAtp } = getCurrentAutoSnapshots();
     const nextAuto = buildTopicUpdates(
       nextMapel,
-      value.fase,
-      value.kelas,
-      value.semester,
-      value.pertemuanCount,
+      draft.fase,
+      draft.kelas,
+      draft.semester,
+      draft.pertemuanCount,
       jenjang,
-      value.materiPokok,
+      draft.materiPokok,
     );
-    onChange({
-      ...value,
+    setDraft({
+      ...draft,
       jenjang,
       mapel: nextMapel,
-      ...(isAutoSyncedField(value.capaianPembelajaran, autoCp)
+      ...(isAutoSyncedField(draft.capaianPembelajaran, autoCp)
         ? { capaianPembelajaran: nextAuto.capaianPembelajaran }
         : {}),
       ...(isAutoSyncedField(
-        value.tujuanPembelajaran,
+        draft.tujuanPembelajaran,
         autoTp,
         'Murid mampu menjelaskan arti lima Asmaulhusna',
       )
         ? { tujuanPembelajaran: nextAuto.tujuanPembelajaran }
         : {}),
-      ...(isAutoSyncedField(value.alurTujuanPembelajaran, autoAtp)
+      ...(isAutoSyncedField(draft.alurTujuanPembelajaran, autoAtp)
         ? { alurTujuanPembelajaran: nextAuto.alurTujuanPembelajaran }
         : {}),
     });
   };
 
   const handleMapelChange = (nextMapel: string) => {
-    const nextTopic = getDefaultTopicForSelection(nextMapel, value.kelas, value.semester);
-    onChange({
-      ...value,
+    const nextTopic = getDefaultTopicForSelection(nextMapel, draft.kelas, draft.semester);
+    setDraft({
+      ...draft,
       mapel: nextMapel,
       ...buildTopicUpdates(
         nextMapel,
-        value.fase,
-        value.kelas,
-        value.semester,
-        value.pertemuanCount,
-        value.jenjang,
+        draft.fase,
+        draft.kelas,
+        draft.semester,
+        draft.pertemuanCount,
+        draft.jenjang,
         nextTopic,
       ),
     });
@@ -186,41 +237,41 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   const handleKelasChange = (kelas: string) => {
     const found = FASE_KELAS_OPTIONS.find((f) => f.kelasList.includes(kelas));
-    const nextFase = found ? found.fase : value.fase;
-    const isUsingSuggested = !value.materiPokok.trim() || suggestedTopics.includes(value.materiPokok);
+    const nextFase = found ? found.fase : draft.fase;
+    const isUsingSuggested = !draft.materiPokok.trim() || suggestedTopics.includes(draft.materiPokok);
     const nextTopic = isUsingSuggested
-      ? getDefaultTopicForSelection(value.mapel, kelas, value.semester)
-      : value.materiPokok;
+      ? getDefaultTopicForSelection(draft.mapel, kelas, draft.semester)
+      : draft.materiPokok;
     const { autoCp, autoTp, autoAtp } = getCurrentAutoSnapshots();
     const nextAuto = buildTopicUpdates(
-      value.mapel,
+      draft.mapel,
       nextFase,
       kelas,
-      value.semester,
-      value.pertemuanCount,
-      value.jenjang,
+      draft.semester,
+      draft.pertemuanCount,
+      draft.jenjang,
       nextTopic,
     );
 
-    onChange({
-      ...value,
+    setDraft({
+      ...draft,
       kelas,
       fase: nextFase,
-      alokasiWaktu: getSuggestedAlokasi(value.pertemuanCount, kelas),
+      alokasiWaktu: getSuggestedAlokasi(draft.pertemuanCount, kelas),
       ...(isUsingSuggested
         ? nextAuto
         : {
-            ...(isAutoSyncedField(value.capaianPembelajaran, autoCp)
+            ...(isAutoSyncedField(draft.capaianPembelajaran, autoCp)
               ? { capaianPembelajaran: nextAuto.capaianPembelajaran }
               : {}),
             ...(isAutoSyncedField(
-              value.tujuanPembelajaran,
+              draft.tujuanPembelajaran,
               autoTp,
               'Murid mampu menjelaskan arti lima Asmaulhusna',
             )
               ? { tujuanPembelajaran: nextAuto.tujuanPembelajaran }
               : {}),
-            ...(isAutoSyncedField(value.alurTujuanPembelajaran, autoAtp)
+            ...(isAutoSyncedField(draft.alurTujuanPembelajaran, autoAtp)
               ? { alurTujuanPembelajaran: nextAuto.alurTujuanPembelajaran }
               : {}),
           }),
@@ -228,38 +279,38 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   };
 
   const handleSemesterChange = (semester: SemesterType) => {
-    const isUsingSuggested = !value.materiPokok.trim() || suggestedTopics.includes(value.materiPokok);
+    const isUsingSuggested = !draft.materiPokok.trim() || suggestedTopics.includes(draft.materiPokok);
     const nextTopic = isUsingSuggested
-      ? getDefaultTopicForSelection(value.mapel, value.kelas, semester)
-      : value.materiPokok;
+      ? getDefaultTopicForSelection(draft.mapel, draft.kelas, semester)
+      : draft.materiPokok;
     const { autoCp, autoTp, autoAtp } = getCurrentAutoSnapshots();
     const nextAuto = buildTopicUpdates(
-      value.mapel,
-      value.fase,
-      value.kelas,
+      draft.mapel,
+      draft.fase,
+      draft.kelas,
       semester,
-      value.pertemuanCount,
-      value.jenjang,
+      draft.pertemuanCount,
+      draft.jenjang,
       nextTopic,
     );
 
-    onChange({
-      ...value,
+    setDraft({
+      ...draft,
       semester,
       ...(isUsingSuggested
         ? nextAuto
         : {
-            ...(isAutoSyncedField(value.capaianPembelajaran, autoCp)
+            ...(isAutoSyncedField(draft.capaianPembelajaran, autoCp)
               ? { capaianPembelajaran: nextAuto.capaianPembelajaran }
               : {}),
             ...(isAutoSyncedField(
-              value.tujuanPembelajaran,
+              draft.tujuanPembelajaran,
               autoTp,
               'Murid mampu menjelaskan arti lima Asmaulhusna',
             )
               ? { tujuanPembelajaran: nextAuto.tujuanPembelajaran }
               : {}),
-            ...(isAutoSyncedField(value.alurTujuanPembelajaran, autoAtp)
+            ...(isAutoSyncedField(draft.alurTujuanPembelajaran, autoAtp)
               ? { alurTujuanPembelajaran: nextAuto.alurTujuanPembelajaran }
               : {}),
           }),
@@ -267,15 +318,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   };
 
   const handleSelectTopic = (topic: string) => {
-    onChange({
-      ...value,
+    setDraft({
+      ...draft,
       ...buildTopicUpdates(
-        value.mapel,
-        value.fase,
-        value.kelas,
-        value.semester,
-        value.pertemuanCount,
-        value.jenjang,
+        draft.mapel,
+        draft.fase,
+        draft.kelas,
+        draft.semester,
+        draft.pertemuanCount,
+        draft.jenjang,
         topic,
       ),
     });
@@ -284,82 +335,76 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const handleMateriPokokChange = (nextTopic: string) => {
     const { autoCp, autoTp, autoAtp } = getCurrentAutoSnapshots();
     const nextAuto = buildTopicUpdates(
-      value.mapel,
-      value.fase,
-      value.kelas,
-      value.semester,
-      value.pertemuanCount,
-      value.jenjang,
+      draft.mapel,
+      draft.fase,
+      draft.kelas,
+      draft.semester,
+      draft.pertemuanCount,
+      draft.jenjang,
       nextTopic,
     );
 
-    onChange({
-      ...value,
+    setDraft({
+      ...draft,
       materiPokok: nextTopic,
       ...(isAutoSyncedField(
-        value.capaianPembelajaran,
+        draft.capaianPembelajaran,
         autoCp,
         'Murid memahami beberapa asmaulhusna',
       )
         ? { capaianPembelajaran: nextAuto.capaianPembelajaran }
         : {}),
       ...(isAutoSyncedField(
-        value.tujuanPembelajaran,
+        draft.tujuanPembelajaran,
         autoTp,
         'Murid mampu menjelaskan arti lima Asmaulhusna',
       )
         ? { tujuanPembelajaran: nextAuto.tujuanPembelajaran }
         : {}),
-      ...(isAutoSyncedField(value.alurTujuanPembelajaran, autoAtp)
+      ...(isAutoSyncedField(draft.alurTujuanPembelajaran, autoAtp)
         ? { alurTujuanPembelajaran: nextAuto.alurTujuanPembelajaran }
         : {}),
     });
   };
 
   const handleSyncCpTpAtp = () => {
-    onChange({
-      ...value,
+    setDraft({
+      ...draft,
       ...buildTopicUpdates(
-        value.mapel,
-        value.fase,
-        value.kelas,
-        value.semester,
-        value.pertemuanCount,
-        value.jenjang,
-        value.materiPokok,
+        draft.mapel,
+        draft.fase,
+        draft.kelas,
+        draft.semester,
+        draft.pertemuanCount,
+        draft.jenjang,
+        draft.materiPokok,
       ),
     });
     onNotify?.('CP, TP, dan ATP disinkronkan otomatis sesuai mapel, topik, kelas, dan pertemuan.');
   };
 
   const handlePertemuanChange = (pertemuanCount: PertemuanCount) => {
-    const { autoAtp } = getCurrentAutoSnapshots();
-    const nextAtp = getSuggestedAlurTujuanPembelajaran(
-      value.mapel,
-      value.fase,
-      value.kelas,
-      value.semester,
+    const nextDraftInput: ModuleFormInput = {
+      ...draft,
       pertemuanCount,
-      value.materiPokok,
-    );
-    onChange({
-      ...value,
-      pertemuanCount,
-      alokasiWaktu: getSuggestedAlokasi(pertemuanCount, value.kelas),
-      ...(isAutoSyncedField(value.alurTujuanPembelajaran, autoAtp)
-        ? { alurTujuanPembelajaran: nextAtp }
-        : {}),
+      alokasiWaktu: getSuggestedAlokasi(pertemuanCount, draft.kelas),
+    };
+    const currentLines = parseModuleLines(draft.alurTujuanPembelajaran, []);
+    const syncedAtp = syncAtpListForPertemuan(currentLines, nextDraftInput);
+    setDraft({
+      ...nextDraftInput,
+      alurTujuanPembelajaran: syncedAtp.join('\n'),
     });
   };
 
   const toggleItem = (field: 'profilPancasila' | 'profilRahmatan', item: string) => {
-    const rawList = value[field];
+    const rawList = draft[field];
     const list =
       field === 'profilPancasila'
         ? Array.from(new Set(rawList.map((entry) => normalizeDimensiProfilLulusan(entry))))
         : rawList;
     const next = list.includes(item) ? list.filter((i) => i !== item) : [...list, item];
-    onChange({ ...value, [field]: next });
+    setDraft({ ...draft, [field]: next });
   };
 
   return (
@@ -404,7 +449,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     type="button"
                     onClick={() => handleJenjangChange(j)}
                     className={`py-1.5 px-2 rounded-lg font-bold transition cursor-pointer ${
-                      value.jenjang === j
+                      draft.jenjang === j
                         ? 'bg-emerald-700 text-white shadow-sm'
                         : 'text-slate-600 hover:bg-slate-100'
                     }`}
@@ -424,7 +469,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     type="button"
                     onClick={() => handleSemesterChange(s)}
                     className={`py-1.5 px-2 rounded-lg font-bold transition cursor-pointer ${
-                      value.semester === s
+                      draft.semester === s
                         ? 'bg-emerald-700 text-white shadow-sm'
                         : 'text-slate-600 hover:bg-slate-100'
                     }`}
@@ -444,12 +489,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     type="button"
                     onClick={() => handlePertemuanChange(p)}
                     className={`py-1.5 px-1 rounded-lg font-bold transition cursor-pointer ${
-                      value.pertemuanCount === p
+                      draft.pertemuanCount === p
                         ? 'bg-amber-500 text-slate-950 shadow-sm'
                         : 'text-slate-600 hover:bg-slate-100'
                     }`}
                   >
-                    {p}x
+                    {p}x Pert.
                   </button>
                 ))}
               </div>
@@ -462,7 +507,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 Mata Pelajaran (PAI / Rumpun Agama &amp; Bahasa Arab MI)
               </label>
               <select
-                value={value.mapel}
+                value={draft.mapel}
                 onChange={(e) => handleMapelChange(e.target.value)}
                 className="w-full p-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none font-medium bg-white"
               >
@@ -472,7 +517,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </option>
                 ))}
               </select>
-              {value.jenjang === 'SD' ? (
+              {draft.jenjang === 'SD' ? (
                 <p className="mt-1 text-[11px] text-slate-500">
                   Pilih jenjang <span className="font-bold text-emerald-800">MI</span> di atas untuk mengakses mapel Bahasa Arab, Al-Qur&apos;an Hadis, Akidah Akhlak, Fikih, dan SKI.
                 </p>
@@ -485,7 +530,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <div>
               <label className="block font-bold text-slate-700 mb-1.5">Kelas / Fase</label>
               <select
-                value={value.kelas}
+                value={draft.kelas}
                 onChange={(e) => handleKelasChange(e.target.value)}
                 className="w-full p-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none font-medium bg-white"
               >
@@ -504,8 +549,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <label className="block font-bold text-slate-700 mb-1.5">Tahun Pelajaran</label>
               <input
                 type="text"
-                value={value.tahunPelajaran}
-                onChange={(e) => onChange({ ...value, tahunPelajaran: e.target.value })}
+                value={draft.tahunPelajaran}
+                onChange={(e) => setDraft({ ...draft, tahunPelajaran: e.target.value })}
                 className="w-full p-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none font-medium"
               />
             </div>
@@ -513,27 +558,27 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <label className="block font-bold text-slate-700 mb-1.5">Alokasi Waktu</label>
               <input
                 type="text"
-                value={value.alokasiWaktu}
-                onChange={(e) => onChange({ ...value, alokasiWaktu: e.target.value })}
+                value={draft.alokasiWaktu}
+                onChange={(e) => setDraft({ ...draft, alokasiWaktu: e.target.value })}
                 className="w-full p-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none font-medium"
               />
             </div>
             <div>
               <label className="block font-bold text-slate-700 mb-1.5">
-                Satuan Pendidikan ({value.jenjang})
+                Satuan Pendidikan ({draft.jenjang})
               </label>
               <input
                 type="text"
-                value={value.schoolName}
-                onChange={(e) => onChange({ ...value, schoolName: e.target.value })}
+                value={draft.schoolName}
+                onChange={(e) => setDraft({ ...draft, schoolName: e.target.value })}
                 className="w-full p-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none font-medium"
               />
             </div>
             <div>
               <label className="block font-bold text-slate-700 mb-1.5">Model Pembelajaran</label>
               <select
-                value={value.modelPembelajaran}
-                onChange={(e) => onChange({ ...value, modelPembelajaran: e.target.value })}
+                value={draft.modelPembelajaran}
+                onChange={(e) => setDraft({ ...draft, modelPembelajaran: e.target.value })}
                 className="w-full p-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none font-medium bg-white"
               >
                 {MODEL_PEMBELAJARAN_OPTIONS.map((m) => (
@@ -547,8 +592,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <label className="block font-bold text-slate-700 mb-1.5">Nama Guru Pengampu</label>
               <input
                 type="text"
-                value={value.teacherName}
-                onChange={(e) => onChange({ ...value, teacherName: e.target.value })}
+                value={draft.teacherName}
+                onChange={(e) => setDraft({ ...draft, teacherName: e.target.value })}
                 className="w-full p-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none font-medium"
               />
             </div>
@@ -556,41 +601,41 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <label className="block font-bold text-slate-700 mb-1.5">NIP Guru Pengampu</label>
               <input
                 type="text"
-                value={value.teacherNip}
-                onChange={(e) => onChange({ ...value, teacherNip: e.target.value })}
+                value={draft.teacherNip}
+                onChange={(e) => setDraft({ ...draft, teacherNip: e.target.value })}
                 className="w-full p-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none font-medium"
               />
             </div>
             <div>
               <label className="block font-bold text-slate-700 mb-1.5">
-                Nama Kepala {value.jenjang === 'MI' ? 'Madrasah' : 'Sekolah'}
+                Nama Kepala {draft.jenjang === 'MI' ? 'Madrasah' : 'Sekolah'}
               </label>
               <input
                 type="text"
-                value={value.headmasterName}
-                onChange={(e) => onChange({ ...value, headmasterName: e.target.value })}
+                value={draft.headmasterName}
+                onChange={(e) => setDraft({ ...draft, headmasterName: e.target.value })}
                 className="w-full p-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none font-medium"
               />
             </div>
             <div>
               <label className="block font-bold text-slate-700 mb-1.5">
-                NIP Kepala {value.jenjang === 'MI' ? 'Madrasah' : 'Sekolah'}
+                NIP Kepala {draft.jenjang === 'MI' ? 'Madrasah' : 'Sekolah'}
               </label>
               <input
                 type="text"
-                value={value.headmasterNip}
-                onChange={(e) => onChange({ ...value, headmasterNip: e.target.value })}
+                value={draft.headmasterNip}
+                onChange={(e) => setDraft({ ...draft, headmasterNip: e.target.value })}
                 className="w-full p-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none font-medium"
               />
             </div>
           </div>
 
           <SignatureUploadPanel
-            headmasterSignature={value.headmasterSignature}
-            schoolStamp={value.schoolStamp}
-            teacherSignature={value.teacherSignature}
-            placements={value.signaturePlacements}
-            previewInput={value}
+            headmasterSignature={draft.headmasterSignature}
+            schoolStamp={draft.schoolStamp}
+            teacherSignature={draft.teacherSignature}
+            placements={draft.signaturePlacements}
+            previewInput={draft}
             onSaveAsset={onSaveSignatureAsset}
             onSavePlacements={onSavePlacements}
             onApplyAll={onApplySignatures}
@@ -601,7 +646,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <label className="block font-bold text-slate-700 mb-1.5">Materi Pelajaran / Topik</label>
             <input
               type="text"
-              value={value.materiPokok}
+              value={draft.materiPokok}
               onChange={(e) => handleMateriPokokChange(e.target.value)}
               className="w-full p-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none font-medium"
             />
@@ -612,7 +657,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   type="button"
                   onClick={() => handleSelectTopic(topic)}
                   className={`text-left text-[11px] px-2.5 py-1 rounded-lg border transition cursor-pointer ${
-                    value.materiPokok === topic
+                    draft.materiPokok === topic
                       ? 'bg-emerald-50 border-emerald-600 text-emerald-900 font-bold'
                       : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
                   }`}
@@ -642,8 +687,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <label className="block font-bold text-slate-700 mb-1.5">Capaian Pembelajaran (CP)</label>
               <textarea
                 rows={2}
-                value={value.capaianPembelajaran}
-                onChange={(e) => onChange({ ...value, capaianPembelajaran: e.target.value })}
+                value={draft.capaianPembelajaran}
+                onChange={(e) => setDraft({ ...draft, capaianPembelajaran: e.target.value })}
                 className="w-full p-2.5 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none"
               />
             </div>
@@ -655,8 +700,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </p>
               <textarea
                 rows={4}
-                value={value.tujuanPembelajaran}
-                onChange={(e) => onChange({ ...value, tujuanPembelajaran: e.target.value })}
+                value={draft.tujuanPembelajaran}
+                onChange={(e) => setDraft({ ...draft, tujuanPembelajaran: e.target.value })}
                 className="w-full p-2.5 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none leading-relaxed"
               />
             </div>
@@ -664,12 +709,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <div>
               <label className="block font-bold text-slate-700 mb-1">Alur Tujuan Pembelajaran (ATP)</label>
               <p className="text-[11px] text-slate-500 mb-1.5">
-                Tahapan alur belajar berurutan (1 tahap per baris) sesuai mapel, materi, dan jumlah pertemuan ({value.pertemuanCount}x).
+                Tahapan alur belajar berurutan (1 tahap per baris) sesuai mapel, materi, dan jumlah pertemuan ({draft.pertemuanCount}x).
               </p>
               <textarea
                 rows={4}
-                value={value.alurTujuanPembelajaran || ''}
-                onChange={(e) => onChange({ ...value, alurTujuanPembelajaran: e.target.value })}
+                value={draft.alurTujuanPembelajaran || ''}
+                onChange={(e) => setDraft({ ...draft, alurTujuanPembelajaran: e.target.value })}
                 className="w-full p-2.5 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none leading-relaxed"
               />
             </div>
@@ -683,7 +728,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <label key={item} className="flex items-start gap-2 text-[11px] text-slate-700 cursor-pointer">
                     <input
                       type="checkbox"
-                      checked={value.profilPancasila.some((entry) => normalizeDimensiProfilLulusan(entry) === item)}
+                      checked={draft.profilPancasila.some((entry) => normalizeDimensiProfilLulusan(entry) === item)}
                       onChange={() => toggleItem('profilPancasila', item)}
                       className="mt-0.5 accent-emerald-700"
                     />
@@ -699,7 +744,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <label key={item} className="flex items-start gap-2 text-[11px] text-slate-700 cursor-pointer">
                     <input
                       type="checkbox"
-                      checked={value.profilRahmatan.includes(item)}
+                      checked={draft.profilRahmatan.includes(item)}
                       onChange={() => toggleItem('profilRahmatan', item)}
                       className="mt-0.5 accent-emerald-700"
                     />
@@ -715,8 +760,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <label className="block font-bold text-slate-700 mb-1.5">Kota & Tanggal Pengesahan</label>
               <input
                 type="text"
-                value={value.kotaTanggal}
-                onChange={(e) => onChange({ ...value, kotaTanggal: e.target.value })}
+                value={draft.kotaTanggal}
+                onChange={(e) => setDraft({ ...draft, kotaTanggal: e.target.value })}
                 className="w-full p-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none"
               />
             </div>
@@ -724,8 +769,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <label className="block font-bold text-slate-700 mb-1.5">Catatan Tambahan (Opsional)</label>
               <input
                 type="text"
-                value={value.catatanTambahan}
-                onChange={(e) => onChange({ ...value, catatanTambahan: e.target.value })}
+                value={draft.catatanTambahan}
+                onChange={(e) => setDraft({ ...draft, catatanTambahan: e.target.value })}
                 placeholder={
                   isArabic
                     ? 'Misal: Sertakan hiwar, mufradat berharakat, dan latihan tarkib'
@@ -740,18 +785,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         <div className="pt-3 border-t border-slate-200 flex flex-wrap items-center justify-end gap-3">
           <button
             type="button"
-            disabled={generating || !value.materiPokok.trim()}
-            onClick={onApplyOnly}
+            disabled={generating || !draft.materiPokok.trim()}
+            onClick={() => onApplyOnly(draft)}
             className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-bold transition cursor-pointer disabled:opacity-60"
           >
             {willRebuildContent
-              ? 'Terapkan & Muat Template Mapel'
+              ? 'Terapkan Perubahan ke Modul'
               : 'Terapkan Identitas Saja'}
           </button>
           <button
             type="button"
-            disabled={generating || !value.materiPokok.trim()}
-            onClick={onApplyAndGenerateAI}
+            disabled={generating || !draft.materiPokok.trim()}
+            onClick={() => onApplyAndGenerateAI(draft)}
             className="inline-flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-emerald-700 to-teal-700 hover:from-emerald-600 hover:to-teal-600 text-white rounded-xl text-xs font-bold shadow-md transition disabled:opacity-60 cursor-pointer"
           >
             {generating ? (

@@ -261,7 +261,7 @@ export const SignatureUploadPanel: React.FC<SignatureUploadPanelProps> = ({
             )}
           </div>
 
-          <div className="h-24 rounded-lg border border-slate-200/80 bg-slate-50/50 flex items-center justify-center p-2 overflow-hidden">
+          <div className="min-h-28 rounded-lg border border-slate-200/80 bg-slate-50/50 flex items-center justify-center p-3">
             {processingKey === 'headmasterSignature' ? (
               <div className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700">
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -271,7 +271,7 @@ export const SignatureUploadPanel: React.FC<SignatureUploadPanelProps> = ({
               <img
                 src={headmasterSignature}
                 alt="Pratinjau Tanda Tangan Kepala Sekolah"
-                className="max-h-20 max-w-full object-contain"
+                className="max-h-22 max-w-full object-contain"
               />
             ) : (
               <span className="text-[11px] text-slate-400 text-center px-2">
@@ -366,7 +366,7 @@ export const SignatureUploadPanel: React.FC<SignatureUploadPanelProps> = ({
             )}
           </div>
 
-          <div className="h-24 rounded-lg border border-slate-200/80 bg-slate-50/50 flex items-center justify-center p-2 overflow-hidden">
+          <div className="min-h-28 rounded-lg border border-slate-200/80 bg-slate-50/50 flex items-center justify-center p-3">
             {processingKey === 'schoolStamp' ? (
               <div className="flex items-center gap-1.5 text-[11px] font-semibold text-teal-700">
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -376,7 +376,7 @@ export const SignatureUploadPanel: React.FC<SignatureUploadPanelProps> = ({
               <img
                 src={schoolStamp}
                 alt="Pratinjau Stempel Sekolah"
-                className="max-h-20 max-w-full object-contain"
+                className="max-h-22 max-w-full object-contain"
               />
             ) : (
               <span className="text-[11px] text-slate-400 text-center px-2">
@@ -472,7 +472,7 @@ export const SignatureUploadPanel: React.FC<SignatureUploadPanelProps> = ({
             )}
           </div>
 
-          <div className="h-24 rounded-lg border border-slate-200/80 bg-slate-50/50 flex items-center justify-center p-2 overflow-hidden">
+          <div className="min-h-28 rounded-lg border border-slate-200/80 bg-slate-50/50 flex items-center justify-center p-3">
             {processingKey === 'teacherSignature' ? (
               <div className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700">
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -482,7 +482,7 @@ export const SignatureUploadPanel: React.FC<SignatureUploadPanelProps> = ({
               <img
                 src={teacherSignature}
                 alt="Pratinjau Tanda Tangan Guru Mata Pelajaran"
-                className="max-h-20 max-w-full object-contain"
+                className="max-h-22 max-w-full object-contain"
               />
             ) : (
               <span className="text-[11px] text-slate-400 text-center px-2">
@@ -738,7 +738,7 @@ export const SignatureUploadPanel: React.FC<SignatureUploadPanelProps> = ({
 
       {/* Pratinjau Lembar Pengesahan (Kepsek, Stempel & Guru Mapel) */}
       {mergedPreviewInput && hasAnyAsset && (
-        <div className="bg-white border border-emerald-200 rounded-2xl p-4 space-y-2 shadow-sm">
+        <div className="bg-white border border-emerald-200 rounded-2xl p-4 sm:p-5 space-y-2 shadow-sm overflow-x-auto">
           <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-900">
             <Eye className="w-4 h-4 text-emerald-700" />
             <span>Pratinjau Lembar Pengesahan (Kepsek, Stempel &amp; Guru Mapel)</span>

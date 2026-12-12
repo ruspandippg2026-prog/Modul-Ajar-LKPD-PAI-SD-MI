@@ -577,9 +577,9 @@ export function getSuggestedAtpList(
 
   if (pertemuanCount === 1) {
     return [
-      stages[0].replace('Pertemuan 1 — ', 'Awal — '),
-      stages[2].replace('Pertemuan 2 — ', 'Inti — '),
-      stages[3].replace('Pertemuan 2 — ', 'Penutup — '),
+      stages[0].replace(/^Tahap \d+ \(Pertemuan 1 — /, 'Tahap 1 (Pertemuan 1 — Awal: '),
+      stages[2].replace(/^Tahap \d+ \(Pertemuan 2 — /, 'Tahap 2 (Pertemuan 1 — Inti: '),
+      stages[3].replace(/^Tahap \d+ \(Pertemuan 2 — /, 'Tahap 3 (Pertemuan 1 — Penutup: '),
     ];
   }
   if (pertemuanCount === 2) {
@@ -812,11 +812,147 @@ export function buildAutoKktpFromModule(
   };
 }
 
-export function getSuggestedAlokasi(pertemuan: PertemuanCount, kelas: string): string {
-  const jpPerMeeting = kelas === 'Kelas 1' || kelas === 'Kelas 2' ? 3 : 4;
+export function sanitizePertemuanCount(raw: unknown): PertemuanCount {
+  const num = Number(raw);
+  if (num === 1 || num === 2 || num === 3) return num;
+  return 2;
+}
+
+export function getSuggestedAlokasi(pertemuan: PertemuanCount, _kelas?: string): string {
+  const jpPerMeeting = 2;
   const totalJp = jpPerMeeting * pertemuan;
   const totalMenit = totalJp * 35;
   return `${totalJp} JP × 35 Menit = ${totalMenit} Menit (${pertemuan}x Pertemuan)`;
+}
+
+export function normalizeAlokasiDisplay(
+  alokasiWaktu: string | undefined,
+  pertemuanCount: PertemuanCount,
+  kelas: string,
+): string {
+  const count = sanitizePertemuanCount(pertemuanCount);
+  let candidate = (alokasiWaktu || '').trim();
+  if (!candidate) {
+    return getSuggestedAlokasi(count, kelas);
+  }
+
+  // Normalize bare "4 JP × 35 Menit = 140 Menit" (without meeting suffix) first
+  const bareAutoMatch = candidate.match(/^(\d+)\s*JP\s*[×x]\s*35\s*Menit\s*=\s*\d+\s*Menit$/i);
+  if (bareAutoMatch) {
+    return getSuggestedAlokasi(count, kelas);
+  }
+
+  // Normalize "(Pertemuan ...)" suffix into "(Nx Pertemuan)"
+  const rangeMatch = candidate.match(/\(Pertemuan\s*(?:Ke-?)?\s*(\d+)(?:\s*[–-]\s*(\d+))?\)/i);
+  if (rangeMatch) {
+    const start = Number(rangeMatch[1]);
+    const end = rangeMatch[2] ? Number(rangeMatch[2]) : start;
+    if (start !== 1 || end !== count || /^(\d+)\s*JP\s*[×x]\s*35\s*Menit/i.test(candidate)) {
+      candidate = candidate.replace(
+        /\(Pertemuan\s*(?:Ke-?)?\s*\d+(?:\s*[–-]\s*\d+)?\)/i,
+        `(${count}x Pertemuan)`,
+      );
+    }
+  }
+
+  // Detect standard auto-generated alokasi format (e.g. "2 JP × 35 Menit = 70 Menit (1x Pertemuan)")
+  const autoMatch = candidate.match(
+    /^(\d+)\s*JP\s*[×x]\s*35\s*Menit\s*=\s*\d+\s*Menit\s*\((\d+)x\s*Pertemuan\)$/i,
+  );
+  if (autoMatch) {
+    const existingJp = Number(autoMatch[1]);
+    const existingCount = Number(autoMatch[2]);
+    if (existingCount !== count || existingJp !== 2 * count) {
+      return getSuggestedAlokasi(count, kelas);
+    }
+    return candidate;
+  }
+
+  // Replace stale "(1x Pertemuan)" indicators if they conflict with count
+  const nxMatch = candidate.match(/\((\d+)\s*x\s*Pertemuan\)/i);
+  if (nxMatch) {
+    const mentioned = Number(nxMatch[1]);
+    if (mentioned !== count) {
+      return candidate.replace(/\(\d+\s*x\s*Pertemuan\)/i, `(${count}x Pertemuan)`);
+    }
+    return candidate;
+  }
+
+  if (candidate.toLowerCase().includes('pertemuan')) {
+    return candidate;
+  }
+  return `${candidate} (${count}x Pertemuan)`;
+}
+
+export function syncAtpListForPertemuan(
+  atpList: string[] | undefined,
+  input: ModuleFormInput,
+): string[] {
+  const count = sanitizePertemuanCount(input.pertemuanCount);
+  const suggested = getSuggestedAtpList(
+    input.mapel,
+    input.fase,
+    input.kelas,
+    input.semester,
+    count,
+    input.materiPokok,
+  );
+  const cleaned = (atpList || []).map((s) => s.trim()).filter(Boolean);
+  if (cleaned.length === 0) {
+    return suggested;
+  }
+
+  const mentionsMeeting = (text: string, n: number) =>
+    new RegExp(`\\bPertemuan(?:\\s+Ke-?)?\\s*${n}\\b`, 'i').test(text);
+
+  const hasOutOfRangeMeeting = cleaned.some(
+    (line) => (count < 2 && mentionsMeeting(line, 2)) || (count < 3 && mentionsMeeting(line, 3)),
+  );
+  const missingSecondMeeting = count >= 2 && cleaned.every((l) => !mentionsMeeting(l, 2));
+  const missingThirdMeeting = count === 3 && cleaned.every((l) => !mentionsMeeting(l, 3));
+
+  if (!hasOutOfRangeMeeting && !missingSecondMeeting && !missingThirdMeeting) {
+    return cleaned;
+  }
+
+  // Keep valid items for meetings <= count when shrinking, otherwise use suggested stages
+  if (hasOutOfRangeMeeting) {
+    const validKept = cleaned.filter(
+      (line) => !(count < 2 && mentionsMeeting(line, 2)) && !(count < 3 && mentionsMeeting(line, 3)),
+    );
+    if (count === 1 && validKept.length >= 3) {
+      return validKept;
+    }
+    if (count === 2 && validKept.length >= 4 && validKept.some((l) => mentionsMeeting(l, 2))) {
+      return validKept;
+    }
+    return suggested;
+  }
+
+  // Expanding from fewer meetings -> append suggested stages for newly added meetings
+  const extraStages = suggested.filter((line) => {
+    if (missingSecondMeeting && mentionsMeeting(line, 2)) return true;
+    if (missingThirdMeeting && mentionsMeeting(line, 3)) return true;
+    return false;
+  });
+
+  if (extraStages.length > 0) {
+    const baseKept =
+      count >= 2
+        ? cleaned.map((line) =>
+            line
+              .replace(/\(Pertemuan 1 — Awal:\s*/i, '(Pertemuan 1 — ')
+              .replace(/\(Pertemuan 1 — Inti:\s*/i, '(Pertemuan 1 — ')
+              .replace(/\(Pertemuan 1 — Penutup:\s*/i, '(Pertemuan 1 — '),
+          )
+        : cleaned;
+    const combined = [...baseKept, ...extraStages];
+    return combined.map((line, idx) =>
+      /^Tahap\s+\d+\b/i.test(line) ? line.replace(/^Tahap\s+\d+\b/i, `Tahap ${idx + 1}`) : line,
+    );
+  }
+
+  return suggested;
 }
 
 export function createDefaultModuleInput(teacherName = '', schoolName = '', teacherNip = ''): ModuleFormInput {
@@ -838,7 +974,7 @@ export function createDefaultModuleInput(teacherName = '', schoolName = '', teac
     teacherNip: teacherNip || 'NIP. 19870817 202421 1 028',
     headmasterName: 'Kepala Sekolah / Madrasah',
     headmasterNip: 'NIP. 19750101 200003 1 001',
-    kotaTanggal: 'Indonesia, November 2026',
+    kotaTanggal: 'Ciomas, 15 Desember 2026',
     materiPokok: defaultTopic,
     capaianPembelajaran:
       'Murid memahami beberapa asmaulhusna (Al-Malik, Al-Aziz, Al-Quddus, As-Salam, Al-Mu’min), membaca dan menghafalkan artinya dengan baik, serta membiasakan perilaku menjaga kebersihan, kemandirian, kedamaian, dan saling menghormati dalam kehidupan sehari-hari.',
@@ -870,6 +1006,17 @@ export function createDefaultModuleInput(teacherName = '', schoolName = '', teac
     catatanTambahan: '',
   };
 }
+
+export const STANDARD_PENDAHULUAN_STEPS: string[] = [
+  'Guru memasuki kelas dan mengucapkan salam.',
+  'Guru menyapa peserta didik dan menanyakan kabar.',
+  'Guru mengajak peserta didik berdoa sebelum pembelajaran.',
+  'Guru memeriksa kehadiran dan kesiapan belajar peserta didik.',
+  'Guru mengondisikan kelas agar siap mengikuti pembelajaran.',
+  'Guru melakukan apersepsi dengan bertanya tentang pengalaman peserta didik dalam berkata jujur.',
+  'Guru menyampaikan materi yang akan dipelajari, yaitu meneladani sifat shiddiq Rasulullah saw.',
+  'Guru menyampaikan tujuan pembelajaran dan kegiatan yang akan dilaksanakan.',
+];
 
 export const DEFAULT_SD_MI_MODULE_CONTENT: GeneratedModuleContent = {
   desainPembelajaran: {
@@ -905,14 +1052,10 @@ export const DEFAULT_SD_MI_MODULE_CONTENT: GeneratedModuleContent = {
       {
         pertemuanKe: 1,
         judulPertemuan: 'Mengenal Makna & Hafalan Lima Asmaulhusna',
-        alokasiWaktu: '4 JP × 35 Menit (140 Menit)',
+        alokasiWaktu: '2 JP × 35 Menit (70 Menit)',
         tujuanKhusus:
           'Murid memahami arti lima Asmaulhusna (Al-Malik, Al-Aziz, Al-Quddus, As-Salam, Al-Mu’min) dan mampu melafalkannya dengan tepat.',
-        pendahuluan: [
-          'Murid menjawab salam pembuka penuh semangat dari guru, membaca doa sebelum belajar bersama, serta melantunkan satu surah pendek juz amma.',
-          'Murid menyimak apersepsi guru melalui tanya jawab ringan tentang nama-nama baik Allah Swt. dan mengaitkannya dengan kehidupan sehari-hari di sekolah.',
-          'Murid memahami tujuan pembelajaran serta kesepakatan kelas yang disusun bersama guru.',
-        ],
+        pendahuluan: [...STANDARD_PENDAHULUAN_STEPS],
         memahami: [
           'Murid menyimak pelafalan lima Asmaulhusna (Al-Malik, Al-Aziz, Al-Quddus, As-Salam, Al-Mu’min) yang dicontohkan guru maupun melalui media audio.',
           'Murid menirukan pelafalan bersama-sama dan berpasangan dengan teman sebangku sambil memperhatikan panjang-pendek bacaan.',
@@ -935,14 +1078,10 @@ export const DEFAULT_SD_MI_MODULE_CONTENT: GeneratedModuleContent = {
       {
         pertemuanKe: 2,
         judulPertemuan: 'Meneladani Akhlak Asmaulhusna & Karya Poster Mini',
-        alokasiWaktu: '4 JP × 35 Menit (140 Menit)',
+        alokasiWaktu: '2 JP × 35 Menit (70 Menit)',
         tujuanKhusus:
           'Murid mampu mempraktikkan contoh akhlak meneladani Asmaulhusna serta membuat karya poster/kaligrafi sederhana.',
-        pendahuluan: [
-          'Murid menjawab salam, berdoa bersama, serta melakukan murajaah hafalan lima Asmaulhusna beserta artinya.',
-          'Murid menanggapi pertanyaan pemantik guru mengenai pengalaman berbuat baik dan menjaga kedamaian selama sepekan.',
-          'Murid menyimak alur kegiatan proyek kreatif kelompok pada pertemuan kedua.',
-        ],
+        pendahuluan: [...STANDARD_PENDAHULUAN_STEPS],
         memahami: [
           'Murid mencermati tayangan atau cerita bergambar tentang perilaku anak yang amanah, pemaaf, dan suka menolong teman.',
           'Murid mengidentifikasi hubungan antara perilaku terpuji tersebut dengan sifat Al-Malik, As-Salam, dan Al-Mu’min.',
@@ -1350,8 +1489,8 @@ export const DEFAULT_SD_MI_MODULE_CONTENT: GeneratedModuleContent = {
   },
 };
 
-function getPerMeetingAlokasi(kelas: string): string {
-  const jp = kelas === 'Kelas 1' || kelas === 'Kelas 2' ? 3 : 4;
+export function getPerMeetingAlokasi(_kelas?: string): string {
+  const jp = 2;
   return `${jp} JP × 35 Menit (${jp * 35} Menit)`;
 }
 
@@ -1535,7 +1674,7 @@ export function buildSubjectAwareModuleTemplate(input: ModuleFormInput): Generat
         judulPertemuan: spec.judul,
         alokasiWaktu: perMeetingAlokasi,
         tujuanKhusus: spec.tujuan,
-        pendahuluan: spec.pendahuluan,
+        pendahuluan: [...STANDARD_PENDAHULUAN_STEPS],
         memahami: spec.memahami,
         mengaplikasikan: spec.mengaplikasikan,
         refleksiInti: spec.refleksiInti,
@@ -1550,11 +1689,7 @@ export function buildSubjectAwareModuleTemplate(input: ModuleFormInput): Generat
       judulPertemuan: 'Penguatan Hafalan, Praktik Roleplay & Evaluasi Akhir',
       alokasiWaktu: perMeetingAlokasi,
       tujuanKhusus: `Murid mampu mendemonstrasikan keteladanan Asmaulhusna melalui simulasi peran dan menyelesaikan evaluasi sumatif dengan jujur.`,
-      pendahuluan: [
-        'Murid menjawab salam, berdoa sebelum belajar, dan melakukan murajaah cepat lima Asmaulhusna.',
-        'Murid mendiskusikan kembali pengalaman menerapkan satu kebaikan di rumah bersama orang tua.',
-        'Murid menyimak aturan kegiatan simulasi peran dan evaluasi akhir pertemuan ketiga.',
-      ],
+      pendahuluan: [...STANDARD_PENDAHULUAN_STEPS],
       memahami: [
         'Murid menelaah skenario situasi sehari-hari di kelas yang berkaitan dengan sifat Al-Malik, Al-Aziz, Al-Quddus, As-Salam, dan Al-Mu’min.',
         'Murid mengidentifikasi sikap terbaik yang mencerminkan keteladanan setiap Asmaulhusna.',
@@ -1668,7 +1803,7 @@ export function buildSubjectAwareModuleTemplate(input: ModuleFormInput): Generat
             pendahuluan: [
               'Murid menjawab sapaan berbahasa Arab dari guru ("As-salāmu ‘alaikum, ṣabāḥul-khair") serta berdoa bersama sebelum belajar.',
               `Murid menyimak apersepsi guru melalui gambar/benda nyata terkait topik "${input.materiPokok}".`,
-              'Murid menyimak tujuan belajar serta target penguasaan mufradat pada pertemuan pertama.',
+              'Murid menyimak tujuan belajar serta target penguasaan mufradat pada pertemuan ini.',
             ],
             memahami: [
               `Murid menyimak pelafalan mufradat Bahasa Arab berharakat topik "${input.materiPokok}" yang dicontohkan guru maupun audio.`,
@@ -2242,14 +2377,14 @@ export function buildSubjectAwareModuleTemplate(input: ModuleFormInput): Generat
           ],
           mengaplikasikan: [
             'Murid berdiskusi dalam kelompok kecil untuk melengkapi peta konsep atau kartu pasangan materi.',
-            `Murid menyelesaikan tugas LKPD pertemuan pertama terkait konsep dasar "${input.materiPokok}".`,
+            `Murid menyelesaikan tugas LKPD ${meetingCount === 1 ? 'hari ini' : 'pertemuan pertama'} terkait konsep dasar "${input.materiPokok}".`,
           ],
           refleksiInti: [
             'Murid mempresentasikan hasil diskusi kelompok di depan kelas secara percaya diri.',
             'Murid saling memberikan tanggapan santun atas presentasi kelompok lain.',
           ],
           penutup: [
-            'Murid bersama guru merangkum poin penting materi pertemuan pertama.',
+            `Murid bersama guru merangkum poin penting materi ${meetingCount === 1 ? 'hari ini' : 'pertemuan pertama'}.`,
             'Murid menerima pesan pembiasaan di rumah, berdoa penutup, dan menjawab salam guru.',
           ],
         },
@@ -2695,5 +2830,107 @@ export function buildSubjectAwareModuleTemplate(input: ModuleFormInput): Generat
   return {
     ...content,
     kktp: buildAutoKktpFromModule(input, content),
+  };
+}
+
+export function syncModulePertemuanConsistency(
+  input: ModuleFormInput,
+  content: GeneratedModuleContent,
+): { input: ModuleFormInput; content: GeneratedModuleContent } {
+  const count = sanitizePertemuanCount(input.pertemuanCount);
+  const perMeetingAlokasi = getPerMeetingAlokasi(input.kelas);
+  const normalizedAlokasi = normalizeAlokasiDisplay(input.alokasiWaktu, count, input.kelas);
+
+  const rawMeetings = Array.isArray(content.pengalamanBelajar?.pertemuanList)
+    ? content.pengalamanBelajar.pertemuanList
+    : [];
+  const rawTugas = Array.isArray(content.lampiran8Lkpd?.tugasPerPertemuan)
+    ? content.lampiran8Lkpd.tugasPerPertemuan
+    : [];
+  const rawAtp =
+    Array.isArray(content.desainPembelajaran?.alurTujuanPembelajaran) &&
+    content.desainPembelajaran.alurTujuanPembelajaran.length > 0
+      ? content.desainPembelajaran.alurTujuanPembelajaran
+      : parseModuleLines(input.alurTujuanPembelajaran, []);
+
+  const syncedAtp = syncAtpListForPertemuan(rawAtp, { ...input, pertemuanCount: count });
+  const needTemplateFill = rawMeetings.length < count || rawTugas.length < count;
+
+  const normalizedInputBase: ModuleFormInput = {
+    ...input,
+    pertemuanCount: count,
+    alokasiWaktu: normalizedAlokasi,
+    alurTujuanPembelajaran: syncedAtp.join('\n'),
+  };
+
+  const templateFallback = needTemplateFill
+    ? buildSubjectAwareModuleTemplate(normalizedInputBase)
+    : null;
+
+  const syncedMeetings = Array.from({ length: count }, (_, idx) => {
+    const existing = rawMeetings[idx];
+    const fb =
+      templateFallback?.pengalamanBelajar.pertemuanList[idx] ??
+      templateFallback?.pengalamanBelajar.pertemuanList[0];
+    if (existing) {
+      const existingAlokasi = (existing.alokasiWaktu || '').trim();
+      const isLegacyPerMeeting =
+        /^(3|4)\s*JP\s*[×x]\s*35\s*Menit\s*(?:\(\s*(?:105|140)\s*Menit\s*\)|=\s*(?:105|140)\s*Menit)$/i.test(
+          existingAlokasi,
+        );
+      return {
+        ...existing,
+        pertemuanKe: idx + 1,
+        alokasiWaktu:
+          !existingAlokasi || isLegacyPerMeeting
+            ? fb?.alokasiWaktu || perMeetingAlokasi
+            : existingAlokasi,
+        pendahuluan: [...STANDARD_PENDAHULUAN_STEPS],
+      };
+    }
+    return {
+      ...fb!,
+      pertemuanKe: idx + 1,
+      alokasiWaktu: fb?.alokasiWaktu || perMeetingAlokasi,
+      pendahuluan: [...STANDARD_PENDAHULUAN_STEPS],
+    };
+  });
+
+  const syncedTugas = Array.from({ length: count }, (_, idx) => {
+    const existing = rawTugas[idx];
+    const fb =
+      templateFallback?.lampiran8Lkpd.tugasPerPertemuan[idx] ??
+      templateFallback?.lampiran8Lkpd.tugasPerPertemuan[0];
+    if (existing) {
+      return {
+        ...existing,
+        nomor: idx + 1,
+      };
+    }
+    return {
+      ...fb!,
+      nomor: idx + 1,
+    };
+  });
+
+  const nextContent: GeneratedModuleContent = {
+    ...content,
+    desainPembelajaran: {
+      ...content.desainPembelajaran,
+      alurTujuanPembelajaran: syncedAtp,
+    },
+    pengalamanBelajar: {
+      ...content.pengalamanBelajar,
+      pertemuanList: syncedMeetings,
+    },
+    lampiran8Lkpd: {
+      ...content.lampiran8Lkpd,
+      tugasPerPertemuan: syncedTugas,
+    },
+  };
+
+  return {
+    input: normalizedInputBase,
+    content: nextContent,
   };
 }

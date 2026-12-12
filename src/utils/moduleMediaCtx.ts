@@ -1,3 +1,4 @@
+import { normalizeAlokasiDisplay, syncModulePertemuanConsistency } from '../data/paiCurriculum';
 import type { GeneratedModuleContent, ModuleFormInput } from '../types/module';
 
 export interface MediaQuizQuestionPayload {
@@ -18,6 +19,15 @@ export function buildUnifiedMediaCtx(
   content?: GeneratedModuleContent | null,
   attendanceStudents?: MediaAttendanceStudent[],
 ): Record<string, unknown> {
+  const synced = content ? syncModulePertemuanConsistency(input, content) : null;
+  const effectiveInput = synced ? synced.input : input;
+  const effectiveContent = synced ? synced.content : content;
+  const effectiveAlokasi = normalizeAlokasiDisplay(
+    effectiveInput.alokasiWaktu,
+    effectiveInput.pertemuanCount,
+    effectiveInput.kelas,
+  );
+
   const seenQuestions = new Set<string>();
   const combinedQuestions: MediaQuizQuestionPayload[] = [];
 
@@ -42,51 +52,52 @@ export function buildUnifiedMediaCtx(
     });
   };
 
-  if (content?.lampiran4AsesmenSumatif?.soalPilihanGanda) {
-    content.lampiran4AsesmenSumatif.soalPilihanGanda.forEach(pushQuestion);
+  if (effectiveContent?.lampiran4AsesmenSumatif?.soalPilihanGanda) {
+    effectiveContent.lampiran4AsesmenSumatif.soalPilihanGanda.forEach(pushQuestion);
   }
-  if (content?.bankSoal50?.soalPilihanGanda) {
-    content.bankSoal50.soalPilihanGanda.forEach(pushQuestion);
+  if (effectiveContent?.bankSoal50?.soalPilihanGanda) {
+    effectiveContent.bankSoal50.soalPilihanGanda.forEach(pushQuestion);
   }
 
   return {
-    jenjang: input.jenjang,
-    fase: input.fase,
-    mapel: input.mapel,
-    kelas: input.kelas,
-    semester: input.semester,
-    tahunPelajaran: input.tahunPelajaran,
-    modelPembelajaran: input.modelPembelajaran,
-    alokasiWaktu: input.alokasiWaktu,
-    materiPokok: input.materiPokok,
-    capaianPembelajaran: input.capaianPembelajaran,
-    tujuanPembelajaranInput: input.tujuanPembelajaran,
-    alurTujuanPembelajaranInput: input.alurTujuanPembelajaran || '',
-    schoolName: input.schoolName,
-    teacherName: input.teacherName,
-    teacherNip: input.teacherNip,
-    headmasterName: input.headmasterName,
-    headmasterNip: input.headmasterNip,
-    kotaTanggal: input.kotaTanggal,
-    headmasterSignature: input.headmasterSignature || '',
-    schoolStamp: input.schoolStamp || '',
-    teacherSignature: input.teacherSignature || '',
-    signaturePlacements: input.signaturePlacements || null,
-    ...(content
+    jenjang: effectiveInput.jenjang,
+    fase: effectiveInput.fase,
+    mapel: effectiveInput.mapel,
+    kelas: effectiveInput.kelas,
+    semester: effectiveInput.semester,
+    pertemuanCount: effectiveInput.pertemuanCount,
+    tahunPelajaran: effectiveInput.tahunPelajaran,
+    modelPembelajaran: effectiveInput.modelPembelajaran,
+    alokasiWaktu: effectiveAlokasi,
+    materiPokok: effectiveInput.materiPokok,
+    capaianPembelajaran: effectiveInput.capaianPembelajaran,
+    tujuanPembelajaranInput: effectiveInput.tujuanPembelajaran,
+    alurTujuanPembelajaranInput: effectiveInput.alurTujuanPembelajaran || '',
+    schoolName: effectiveInput.schoolName,
+    teacherName: effectiveInput.teacherName,
+    teacherNip: effectiveInput.teacherNip,
+    headmasterName: effectiveInput.headmasterName,
+    headmasterNip: effectiveInput.headmasterNip,
+    kotaTanggal: effectiveInput.kotaTanggal,
+    headmasterSignature: effectiveInput.headmasterSignature || '',
+    schoolStamp: effectiveInput.schoolStamp || '',
+    teacherSignature: effectiveInput.teacherSignature || '',
+    signaturePlacements: effectiveInput.signaturePlacements || null,
+    ...(effectiveContent
       ? {
           module: {
-            tujuanPembelajaran: content.desainPembelajaran?.tujuanPembelajaran || [],
-            alurTujuanPembelajaran: content.desainPembelajaran?.alurTujuanPembelajaran || [],
-            pemahamanBermakna: content.desainPembelajaran?.pemahamanBermakna || '',
-            pertanyaanPemantik: content.desainPembelajaran?.pertanyaanPemantik || [],
+            tujuanPembelajaran: effectiveContent.desainPembelajaran?.tujuanPembelajaran || [],
+            alurTujuanPembelajaran: effectiveContent.desainPembelajaran?.alurTujuanPembelajaran || [],
+            pemahamanBermakna: effectiveContent.desainPembelajaran?.pemahamanBermakna || '',
+            pertanyaanPemantik: effectiveContent.desainPembelajaran?.pertanyaanPemantik || [],
             materi: {
-              judulMateri: content.lampiran6MateriLengkap?.judulMateri || input.materiPokok,
-              dalilNaqli: content.lampiran6MateriLengkap?.dalilNaqli || null,
-              uraianMendalam: content.lampiran6MateriLengkap?.uraianMendalam || [],
-              tajwidAtauKonsepKunci: content.lampiran6MateriLengkap?.tajwidAtauKonsepKunci || [],
-              implementasiKehidupan: content.lampiran6MateriLengkap?.implementasiKehidupan || [],
+              judulMateri: effectiveContent.lampiran6MateriLengkap?.judulMateri || effectiveInput.materiPokok,
+              dalilNaqli: effectiveContent.lampiran6MateriLengkap?.dalilNaqli || null,
+              uraianMendalam: effectiveContent.lampiran6MateriLengkap?.uraianMendalam || [],
+              tajwidAtauKonsepKunci: effectiveContent.lampiran6MateriLengkap?.tajwidAtauKonsepKunci || [],
+              implementasiKehidupan: effectiveContent.lampiran6MateriLengkap?.implementasiKehidupan || [],
             },
-            pertemuanList: (content.pengalamanBelajar?.pertemuanList || []).map((p) => ({
+            pertemuanList: (effectiveContent.pengalamanBelajar?.pertemuanList || []).map((p) => ({
               pertemuanKe: p.pertemuanKe,
               judulPertemuan: p.judulPertemuan,
               alokasiWaktu: p.alokasiWaktu,
@@ -96,9 +107,9 @@ export function buildUnifiedMediaCtx(
               refleksiInti: p.refleksiInti || [],
             })),
             soalPilihanGanda: combinedQuestions.slice(0, 50),
-            refleksiSiswa: content.lampiran5Refleksi?.refleksiPesertaDidik || [],
-            refleksiGuru: content.lampiran5Refleksi?.refleksiPendidik || [],
-            mediaDigital: content.lampiran7MediaDigital?.daftarMedia || [],
+            refleksiSiswa: effectiveContent.lampiran5Refleksi?.refleksiPesertaDidik || [],
+            refleksiGuru: effectiveContent.lampiran5Refleksi?.refleksiPendidik || [],
+            mediaDigital: effectiveContent.lampiran7MediaDigital?.daftarMedia || [],
           },
         }
       : {}),

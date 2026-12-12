@@ -1,7 +1,8 @@
 import {
   getDimensiProfilLulusanDetail,
   getSubjectProfile,
-  getSuggestedAtpList,
+  PROFIL_PANCASILA_OPTIONS,
+  syncModulePertemuanConsistency,
 } from '../data/paiCurriculum';
 import type { GeneratedModuleContent, ModuleFormInput } from '../types/module';
 import { isSafeImageDataUrl } from './imageBackgroundRemover';
@@ -16,16 +17,36 @@ function esc(text: string | undefined | null): string {
     .replace(/'/g, '&#39;');
 }
 
-function ol(items: string[]): string {
+function stripLeadingNumber(text: string): string {
+  return String(text || '').trim().replace(/^\d+[\.\)]\s+/, '');
+}
+
+function formatBoldLeadHtml(text: string): string {
+  const clean = stripLeadingNumber(text);
+  const match = clean.match(
+    /^((?:Pertemuan|Tahap)\s+\d+[^:]*:\s*(?:[^:]{3,65}:)?|[A-Za-z][^:]{2,55}:)\s+(.+)$/i,
+  );
+  if (match && !/^https?:/i.test(match[1])) {
+    return `<strong>${esc(match[1])}</strong> ${esc(match[2])}`;
+  }
+  return esc(clean);
+}
+
+function ol(items: string[], boldLead = false): string {
   return `<ol style="margin:0;padding-left:16pt;text-align:justify;">${items
-    .map((x) => `<li style="margin-bottom:3pt;text-align:justify;">${esc(x)}</li>`)
+    .map(
+      (x) =>
+        `<li style="margin-bottom:3pt;text-align:justify;">${
+          boldLead ? formatBoldLeadHtml(x) : esc(stripLeadingNumber(x))
+        }</li>`,
+    )
     .join('')}</ol>`;
 }
 
 function formatNipDisplay(nip?: string): string {
   const cleaned = (nip || '').trim();
   if (!cleaned || /^nip\.?\s*-?$/i.test(cleaned) || cleaned === '-') {
-    return '-';
+    return 'NIP. -';
   }
   if (/^nip\.?\s+/i.test(cleaned)) {
     return `NIP. ${cleaned.replace(/^nip\.?\s+/i, '')}`;
@@ -33,37 +54,107 @@ function formatNipDisplay(nip?: string): string {
   return `NIP. ${cleaned}`;
 }
 
-export function exportModuleToWord(input: ModuleFormInput, content: GeneratedModuleContent): void {
+function formatMapelWithJenjang(mapel: string, jenjang: string): string {
+  const cleaned = mapel.trim();
+  if (!cleaned) return '';
+  if (/\([^)]+\)\s*$/.test(cleaned)) {
+    return cleaned;
+  }
+  return `${cleaned} (${jenjang})`;
+}
+
+function formatTeacherRoleForWord(mapel: string, jenjang: string): string {
+  const cleaned = mapel.trim();
+  if (/pendidikan agama islam/i.test(cleaned)) {
+    return 'Guru Pendidikan Agama Islam';
+  }
+  const withoutTrailingParens = cleaned.replace(/\s*\([^)]+\)\s*$/, '').trim();
+  return `Guru ${withoutTrailingParens} (${jenjang})`;
+}
+
+export interface ExportWordOptions {
+  coreOnly?: boolean;
+}
+
+export function exportModuleToWord(
+  rawInput: ModuleFormInput,
+  rawContent: GeneratedModuleContent,
+  options?: ExportWordOptions,
+): void {
+  const { input, content } = syncModulePertemuanConsistency(rawInput, rawContent);
   const semLabel = input.semester === '1' ? 'Semester 1 (Ganjil)' : 'Semester 2 (Genap)';
   const subjectProfile = getSubjectProfile(input.mapel);
-  const alokasiDisplay = input.alokasiWaktu.toLowerCase().includes('pertemuan')
-    ? input.alokasiWaktu
-    : `${input.alokasiWaktu} (${input.pertemuanCount}x Pertemuan)`;
+  const alokasiDisplay = input.alokasiWaktu;
+  const atpList = content.desainPembelajaran.alurTujuanPembelajaran || [];
+
+  const profilList =
+    input.profilPancasila && input.profilPancasila.length > 0
+      ? input.profilPancasila
+      : PROFIL_PANCASILA_OPTIONS;
+
+  const profilPairs: string[][] = [];
+  for (let i = 0; i < profilList.length; i += 2) {
+    profilPairs.push(profilList.slice(i, i + 2));
+  }
+
+  const profilGridHtml = `
+    <table style="width:100%;border-collapse:separate;border-spacing:6pt;margin-top:4pt;">
+      ${profilPairs
+        .map((pair) => {
+          const cells = [0, 1]
+            .map((colIdx) => {
+              const dim = pair[colIdx];
+              if (!dim) {
+                return `<td style="width:50%;border:none;padding:0;"></td>`;
+              }
+              const { label, detail } = getDimensiProfilLulusanDetail(dim);
+              const desc =
+                detail?.deskripsi ||
+                'Dimensi penguatan karakter Profil Lulusan dalam pembelajaran Kurikulum Merdeka.';
+              return `
+                <td style="width:50%;vertical-align:top;padding:0;border:0.75pt solid #cbd5e1;">
+                  <div style="background:#f1f5f9;border-bottom:0.5pt solid #cbd5e1;padding:5pt 8pt;font-weight:bold;font-size:10.5pt;color:#0f172a;">
+                    ${esc(label)}
+                  </div>
+                  <div style="padding:6pt 8pt;font-size:10pt;line-height:1.4;text-align:justify;color:#1e293b;">
+                    ${esc(desc)}
+                  </div>
+                </td>`;
+            })
+            .join('');
+          return `<tr>${cells}</tr>`;
+        })
+        .join('')}
+    </table>`;
 
   const pertemuanHtml = content.pengalamanBelajar.pertemuanList
     .map(
       (p) => `
-      <div style="border:1pt solid #0f766e;padding:8pt;margin-top:10pt;">
-        <p style="margin:0 0 6pt 0;font-weight:bold;background:#ecfdf5;padding:4pt 6pt;">
-          Pertemuan Ke-${p.pertemuanKe}: ${esc(p.judulPertemuan)} (${esc(p.alokasiWaktu)})
-        </p>
-        <p style="margin:0 0 6pt 0;text-align:justify;"><strong>Tujuan Khusus:</strong> ${esc(p.tujuanKhusus)}</p>
+      <div style="margin-top:8pt;">
+        <div style="background:#ecfdf5;border:0.75pt solid #a7f3d0;border-left:3.5pt solid #065f46;padding:7pt 9pt;margin-bottom:8pt;">
+          <p style="margin:0 0 3pt 0;font-weight:bold;color:#065f46;font-size:11pt;text-align:left;">
+            Pertemuan Ke-${p.pertemuanKe}: ${esc(p.judulPertemuan)} (${esc(p.alokasiWaktu)})
+          </p>
+          <p style="margin:0;text-align:justify;font-size:10.5pt;color:#0f172a;">
+            <strong>Tujuan Khusus:</strong> ${esc(p.tujuanKhusus)}
+          </p>
+        </div>
         <table>
           <tr>
-            <td style="width:140pt;border:0.75pt solid #cbd5e1;padding:4pt;font-weight:bold;vertical-align:top;">1. Pendahuluan</td>
-            <td style="border:0.75pt solid #cbd5e1;padding:4pt;vertical-align:top;text-align:justify;">${ol(p.pendahuluan)}</td>
+            <td style="width:140pt;border:0.75pt solid #64748b;padding:6pt;font-weight:bold;vertical-align:top;">1. Pendahuluan</td>
+            <td style="border:0.75pt solid #64748b;padding:6pt;vertical-align:top;text-align:justify;">${ol(p.pendahuluan, true)}</td>
           </tr>
           <tr>
-            <td style="border:0.75pt solid #cbd5e1;padding:4pt;font-weight:bold;vertical-align:top;">2. Kegiatan Inti (Deep Learning)</td>
-            <td style="border:0.75pt solid #cbd5e1;padding:4pt;vertical-align:top;text-align:justify;">
-              <p style="margin:0 0 2pt 0;font-weight:bold;">a. Memahami (Mindful & Meaningful)</p>${ol(p.memahami)}
-              <p style="margin:4pt 0 2pt 0;font-weight:bold;">b. Mengaplikasikan (Deep & Differentiated)</p>${ol(p.mengaplikasikan)}
-              <p style="margin:4pt 0 2pt 0;font-weight:bold;">c. Refleksi (Joyful Learning)</p>${ol(p.refleksiInti)}
+            <td style="border:0.75pt solid #64748b;padding:6pt;font-weight:bold;vertical-align:top;">2. Kegiatan Inti (Deep Learning)</td>
+            <td style="border:0.75pt solid #64748b;padding:6pt;vertical-align:top;text-align:justify;">
+              <p style="margin:0 0 3pt 0;font-weight:bold;">a. Memahami (Mindful &amp; Meaningful)</p>${ol(p.memahami, true)}
+              <p style="margin:6pt 0 3pt 0;font-weight:bold;">b. Mengaplikasikan (Deep &amp; Differentiated)</p>${ol(p.mengaplikasikan, true)}
+              <p style="margin:6pt 0 3pt 0;font-weight:bold;">c. Refleksi (Joyful Learning)</p>${ol(p.refleksiInti, true)}
             </td>
           </tr>
           <tr>
-            <td style="border:0.75pt solid #cbd5e1;padding:4pt;font-weight:bold;vertical-align:top;">3. Penutup</td>
-            <td style="border:0.75pt solid #cbd5e1;padding:4pt;vertical-align:top;text-align:justify;">${ol(p.penutup)}</td>
+            <td style="border:0.75pt solid #64748b;padding:6pt;font-weight:bold;vertical-align:top;">3. Penutup</td>
+            <td style="border:0.75pt solid #64748b;padding:6pt;vertical-align:top;text-align:justify;">${ol(p.penutup, true)}</td>
           </tr>
         </table>
       </div>
@@ -71,164 +162,152 @@ export function exportModuleToWord(input: ModuleFormInput, content: GeneratedMod
     )
     .join('');
 
-  const html = `
-  <html xmlns:o="urn:schemas-microsoft-com:office:office"
-        xmlns:w="urn:schemas-microsoft-com:office:word"
-        xmlns="http://www.w3.org/TR/REC-html40">
-  <head>
-    <meta charset="utf-8" />
-    <title>Modul Ajar & LKPD ${esc(input.mapel)}</title>
-    <style>
-      @page { size: A4 portrait; margin: 1.5cm; }
-      body { font-family: 'Times New Roman', serif; font-size: 11pt; line-height: 1.45; color: #0f172a; }
-      table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-      td, th { vertical-align: top; }
-      p { margin: 0 0 5pt 0; text-align: justify; }
-      .page-break { page-break-before: always; }
-    </style>
-  </head>
-  <body>
-    <div style="text-align:center;border-bottom:2pt solid #065f46;padding-bottom:8pt;margin-bottom:10pt;">
-      <p style="text-align:center;font-size:13pt;font-weight:bold;margin:0;">MODUL AJAR PEMBELAJARAN (DEEP LEARNING)</p>
-      <p style="text-align:center;font-size:11pt;font-weight:bold;color:#065f46;margin:2pt 0;">KURIKULUM MERDEKA - JENJANG ${esc(input.jenjang)} - ${esc(input.mapel.toUpperCase())}</p>
-      <p style="text-align:center;font-size:10pt;margin:0;">${esc(input.schoolName)} &bull; ${esc(semLabel)} &bull; Tahun Pelajaran ${esc(input.tahunPelajaran)}</p>
-    </div>
+  const sectionBarStyle =
+    'background:#ecfdf5;padding:5pt 8pt;border-bottom:1.5pt solid #065f46;font-size:11.5pt;font-weight:bold;color:#0f172a;margin:12pt 0 8pt 0;';
 
-    <h3 style="background:#ecfdf5;padding:4pt 6pt;border-bottom:1pt solid #065f46;">A. IDENTITAS MODUL AJAR</h3>
-    <table>
+  const coreHtml = `
+    <p style="text-align:center;font-size:13pt;font-weight:bold;margin:0 0 12pt 0;letter-spacing:0.3pt;">
+      MODUL AJAR PEMBELAJARAN (DEEP LEARNING)
+    </p>
+
+    <h3 style="${sectionBarStyle}margin-top:0;">A. IDENTITAS MODUL AJAR</h3>
+    <table style="border:none;">
       ${[
-        ['Satuan Pendidikan', input.schoolName],
-        ['Kelas / Fase / Semester', `${input.kelas} / ${input.fase} / ${semLabel}`],
-        ['Mata Pelajaran', input.mapel],
-        ['Materi Pelajaran / Topik', input.materiPokok],
-        ['Tahun Pelajaran', input.tahunPelajaran],
-        ['Alokasi Waktu', alokasiDisplay],
-        ['Model Pembelajaran', input.modelPembelajaran],
-        ['Guru Pengampu', input.teacherName],
-        ['NIP Guru Pengampu', formatNipDisplay(input.teacherNip)],
-        [
-          'Dimensi Profil Lulusan',
-          input.profilPancasila
-            .map((dim) => {
-              const { label, detail } = getDimensiProfilLulusanDetail(dim);
-              return detail ? `${label}: ${detail.deskripsi}` : label;
-            })
-            .join(' | '),
-        ],
+        ['Satuan Pendidikan', input.schoolName, false],
+        ['Mata Pelajaran', formatMapelWithJenjang(input.mapel, input.jenjang), false],
+        ['Kelas', input.kelas, false],
+        ['Fase', input.fase, false],
+        ['Semester', semLabel, false],
+        ['Materi Pelajaran / Topik', input.materiPokok, true],
+        ['Tahun Pelajaran', input.tahunPelajaran, false],
+        ['Alokasi Waktu', alokasiDisplay, false],
+        ['Model Pembelajaran', input.modelPembelajaran, false],
+        ['Guru Pengampu', input.teacherName, false],
+        ['NIP Guru Pengampu', formatNipDisplay(input.teacherNip), false],
       ]
         .map(
-          ([k, v]) => `
+          ([k, v, isBold]) => `
         <tr>
-          <td style="width:165pt;padding:3pt 4pt;border:0.5pt solid #cbd5e1;font-weight:bold;vertical-align:top;">${esc(k)}</td>
-          <td style="padding:3pt 4pt;border:0.5pt solid #cbd5e1;vertical-align:top;text-align:justify;">${esc(v)}</td>
+          <td style="width:160pt;padding:2.5pt 4pt;border:none;font-weight:bold;vertical-align:top;">${esc(k as string)}</td>
+          <td style="width:12pt;padding:2.5pt 2pt;border:none;vertical-align:top;">:</td>
+          <td style="padding:2.5pt 4pt;border:none;vertical-align:top;${isBold ? 'font-weight:bold;' : ''}">${esc(v as string)}</td>
         </tr>`,
         )
         .join('')}
     </table>
 
-    <h3 style="background:#ecfdf5;padding:4pt 6pt;border-bottom:1pt solid #065f46;margin-top:10pt;">B. DESAIN PEMBELAJARAN</h3>
+    <h3 style="${sectionBarStyle}">B. DIMENSI PROFIL LULUSAN</h3>
+    ${profilGridHtml}
+
+    <h3 style="${sectionBarStyle}">C. DESAIN PEMBELAJARAN</h3>
     <table>
-      <tr><td style="width:165pt;padding:4pt;border:0.5pt solid #cbd5e1;font-weight:bold;">1. Capaian Pembelajaran (CP)</td><td style="padding:4pt;border:0.5pt solid #cbd5e1;text-align:justify;">${esc(input.capaianPembelajaran)}</td></tr>
-      <tr><td style="padding:4pt;border:0.5pt solid #cbd5e1;font-weight:bold;">2. Tujuan Pembelajaran (TP)</td><td style="padding:4pt;border:0.5pt solid #cbd5e1;text-align:justify;">${ol(content.desainPembelajaran.tujuanPembelajaran)}</td></tr>
-      <tr><td style="padding:4pt;border:0.5pt solid #cbd5e1;font-weight:bold;">3. Alur Tujuan Pembelajaran (ATP)</td><td style="padding:4pt;border:0.5pt solid #cbd5e1;text-align:justify;">${ol(
-        content.desainPembelajaran.alurTujuanPembelajaran &&
-          content.desainPembelajaran.alurTujuanPembelajaran.length > 0
-          ? content.desainPembelajaran.alurTujuanPembelajaran
-          : getSuggestedAtpList(
-              input.mapel,
-              input.fase,
-              input.kelas,
-              input.semester,
-              input.pertemuanCount,
-              input.materiPokok,
-            ),
-      )}</td></tr>
-      <tr><td style="padding:4pt;border:0.5pt solid #cbd5e1;font-weight:bold;">4. Pemahaman Bermakna</td><td style="padding:4pt;border:0.5pt solid #cbd5e1;text-align:justify;">${esc(content.desainPembelajaran.pemahamanBermakna)}</td></tr>
-      <tr><td style="padding:4pt;border:0.5pt solid #cbd5e1;font-weight:bold;">5. Pertanyaan Pemantik</td><td style="padding:4pt;border:0.5pt solid #cbd5e1;text-align:justify;">${ol(content.desainPembelajaran.pertanyaanPemantik)}</td></tr>
-      <tr><td style="padding:4pt;border:0.5pt solid #cbd5e1;font-weight:bold;">6. Kemitraan & Lingkungan</td><td style="padding:4pt;border:0.5pt solid #cbd5e1;text-align:justify;">${esc(content.desainPembelajaran.kemitraanPembelajaran)} ${esc(content.desainPembelajaran.lingkunganPembelajaran)}</td></tr>
-      <tr><td style="padding:4pt;border:0.5pt solid #cbd5e1;font-weight:bold;">7. Pemanfaatan Digital</td><td style="padding:4pt;border:0.5pt solid #cbd5e1;text-align:justify;">${esc(content.desainPembelajaran.pemanfaatanDigital)}</td></tr>
+      <tr><td style="width:155pt;padding:6pt;border:0.75pt solid #64748b;font-weight:bold;">1. Capaian Pembelajaran (CP)</td><td style="padding:6pt;border:0.75pt solid #64748b;text-align:justify;">${esc(input.capaianPembelajaran)}</td></tr>
+      <tr><td style="padding:6pt;border:0.75pt solid #64748b;font-weight:bold;">2. Tujuan Pembelajaran (TP)</td><td style="padding:6pt;border:0.75pt solid #64748b;text-align:justify;">${ol(content.desainPembelajaran.tujuanPembelajaran)}</td></tr>
+      <tr><td style="padding:6pt;border:0.75pt solid #64748b;font-weight:bold;">3. Alur Tujuan Pembelajaran (ATP)</td><td style="padding:6pt;border:0.75pt solid #64748b;text-align:justify;">${atpList
+        .map((atp) => `<p style="margin:0 0 5pt 0;text-align:justify;">${formatBoldLeadHtml(atp)}</p>`)
+        .join('')}</td></tr>
+      <tr><td style="padding:6pt;border:0.75pt solid #64748b;font-weight:bold;">4. Pemahaman Bermakna</td><td style="padding:6pt;border:0.75pt solid #64748b;text-align:justify;">${esc(content.desainPembelajaran.pemahamanBermakna)}</td></tr>
+      <tr><td style="padding:6pt;border:0.75pt solid #64748b;font-weight:bold;">5. Pertanyaan Pemantik</td><td style="padding:6pt;border:0.75pt solid #64748b;text-align:justify;">${ol(content.desainPembelajaran.pertanyaanPemantik)}</td></tr>
+      <tr><td style="padding:6pt;border:0.75pt solid #64748b;font-weight:bold;">6. Kemitraan &amp; Lingkungan</td><td style="padding:6pt;border:0.75pt solid #64748b;text-align:justify;">${esc(content.desainPembelajaran.kemitraanPembelajaran)} ${esc(content.desainPembelajaran.lingkunganPembelajaran)}</td></tr>
+      <tr><td style="padding:6pt;border:0.75pt solid #64748b;font-weight:bold;">7. Pemanfaatan Digital</td><td style="padding:6pt;border:0.75pt solid #64748b;text-align:justify;">${esc(content.desainPembelajaran.pemanfaatanDigital)}</td></tr>
     </table>
 
-    <h3 style="background:#ecfdf5;padding:4pt 6pt;border-bottom:1pt solid #065f46;margin-top:10pt;">C. PENGALAMAN BELAJAR (${input.pertemuanCount}x PERTEMUAN)</h3>
+    <h3 style="${sectionBarStyle}">D. PENGALAMAN BELAJAR (${
+      content.pengalamanBelajar.pertemuanList.length === 1
+        ? 'PERTEMUAN KE-1'
+        : `${content.pengalamanBelajar.pertemuanList.length}x PERTEMUAN`
+    })</h3>
     ${pertemuanHtml}
 
-    <h3 style="background:#ecfdf5;padding:4pt 6pt;border-bottom:1pt solid #065f46;margin-top:10pt;">D. ASESMEN PEMBELAJARAN</h3>
+    <h3 style="${sectionBarStyle}">E. ASESMEN PEMBELAJARAN</h3>
     <table>
-      <tr><td style="width:165pt;padding:4pt;border:0.5pt solid #cbd5e1;font-weight:bold;">1. Asesmen Diagnostik</td><td style="padding:4pt;border:0.5pt solid #cbd5e1;text-align:justify;">${esc(content.asesmenRingkasan.diagnostik)}</td></tr>
-      <tr><td style="padding:4pt;border:0.5pt solid #cbd5e1;font-weight:bold;">2. Asesmen Formatif</td><td style="padding:4pt;border:0.5pt solid #cbd5e1;text-align:justify;">${esc(content.asesmenRingkasan.formatif)}</td></tr>
-      <tr><td style="padding:4pt;border:0.5pt solid #cbd5e1;font-weight:bold;">3. Asesmen Sumatif</td><td style="padding:4pt;border:0.5pt solid #cbd5e1;text-align:justify;">${esc(content.asesmenRingkasan.sumatif)}</td></tr>
+      <tr><td style="width:155pt;padding:6pt;border:0.75pt solid #64748b;font-weight:bold;">1. Asesmen Diagnostik</td><td style="padding:6pt;border:0.75pt solid #64748b;text-align:justify;">${esc(content.asesmenRingkasan.diagnostik)}</td></tr>
+      <tr><td style="padding:6pt;border:0.75pt solid #64748b;font-weight:bold;">2. Asesmen Formatif</td><td style="padding:6pt;border:0.75pt solid #64748b;text-align:justify;">${esc(content.asesmenRingkasan.formatif)}</td></tr>
+      <tr><td style="padding:6pt;border:0.75pt solid #64748b;font-weight:bold;">3. Asesmen Sumatif</td><td style="padding:6pt;border:0.75pt solid #64748b;text-align:justify;">${esc(content.asesmenRingkasan.sumatif)}</td></tr>
     </table>
 
-    <h3 style="background:#ecfdf5;padding:4pt 6pt;border-bottom:1pt solid #065f46;margin-top:10pt;">E. GLOSARIUM, DAFTAR PUSTAKA & PENGESAHAN</h3>
+    <h3 style="${sectionBarStyle}">F. GLOSARIUM, DAFTAR PUSTAKA &amp; PENGESAHAN</h3>
     <table>
       <tr style="background:#f1f5f9;">
-        <th style="border:0.75pt solid #475569;padding:4pt;width:28%;">Istilah</th>
-        <th style="border:0.75pt solid #475569;padding:4pt;">Penjelasan Lengkap</th>
+        <th style="border:0.75pt solid #64748b;padding:5pt;width:29%;text-align:left;">Istilah</th>
+        <th style="border:0.75pt solid #64748b;padding:5pt;text-align:left;">Penjelasan Lengkap</th>
       </tr>
       ${content.lampiran10GlosariumPustaka.glosarium
         .map(
           (g) => `<tr>
-            <td style="border:0.75pt solid #475569;padding:4pt;font-weight:bold;">${esc(g.istilah)}</td>
-            <td style="border:0.75pt solid #475569;padding:4pt;text-align:justify;">${esc(g.penjelasan)}</td>
+            <td style="border:0.75pt solid #64748b;padding:5pt;font-weight:bold;">${esc(g.istilah)}</td>
+            <td style="border:0.75pt solid #64748b;padding:5pt;text-align:justify;">${esc(g.penjelasan)}</td>
           </tr>`,
         )
         .join('')}
     </table>
-    <p style="margin-top:8pt;"><strong>Daftar Pustaka:</strong></p>${ol(content.lampiran10GlosariumPustaka.daftarPustaka)}
-    <p style="margin-top:8pt;">${esc(content.lampiran10GlosariumPustaka.catatanPengesahan)}</p>
-    <table style="margin-top:14pt;">
+    <p style="margin-top:10pt;margin-bottom:4pt;"><strong>Daftar Pustaka:</strong></p>
+    ${ol(content.lampiran10GlosariumPustaka.daftarPustaka)}
+    <table border="0" style="margin-top:20pt;border:none;border-collapse:collapse;width:100%;">
       <tr>
-        <td style="width:50%;text-align:center;">
-          <p style="text-align:center;">Mengetahui,<br/>Kepala ${esc(input.schoolName)}</p>
-          <div style="height:66pt;text-align:center;margin:4pt 0;">
-            ${
-              isSafeImageDataUrl(input.schoolStamp)
-                ? (() => {
-                    const p = input.signaturePlacements?.schoolStamp;
-                    const h = Math.round(56 * ((p?.scale ?? 100) / 100));
-                    const ml = Math.round((p?.offsetX ?? 0) * 0.75);
-                    const mt = Math.round((p?.offsetY ?? 0) * 0.75);
-                    return `<img src="${input.schoolStamp}" alt="Stempel Sekolah" height="${h}" style="height:${h}pt;width:auto;vertical-align:middle;margin-right:4pt;margin-left:${ml}pt;margin-top:${mt}pt;" />`;
-                  })()
-                : ''
-            }
-            ${
-              isSafeImageDataUrl(input.headmasterSignature)
-                ? (() => {
-                    const p = input.signaturePlacements?.headmasterSignature;
-                    const h = Math.round(54 * ((p?.scale ?? 100) / 100));
-                    const ml = Math.round((p?.offsetX ?? 0) * 0.75);
-                    const mt = Math.round((p?.offsetY ?? 0) * 0.75);
-                    return `<img src="${input.headmasterSignature}" alt="TTD Kepsek" height="${h}" style="height:${h}pt;width:auto;vertical-align:middle;margin-left:${ml}pt;margin-top:${mt}pt;" />`;
-                  })()
-                : ''
-            }
-          </div>
-          <p style="text-align:center;margin-top:4pt;font-weight:bold;text-decoration:underline;">${esc(input.headmasterName)}</p>
-          <p style="text-align:center;">${esc(formatNipDisplay(input.headmasterNip))}</p>
+        <td style="width:50%;text-align:left;padding-left:20pt;padding-right:10pt;border:none;vertical-align:top;">
+          <p style="text-align:left;margin:0;line-height:1.4;">Mengetahui,<br/>Kepala ${esc(input.schoolName)}</p>
         </td>
-        <td style="width:50%;text-align:center;">
-          <p style="text-align:center;">${esc(input.kotaTanggal)}<br/>Guru Mata Pelajaran</p>
-          <div style="height:66pt;text-align:center;margin:4pt 0;">
-            ${
-              isSafeImageDataUrl(input.teacherSignature)
-                ? (() => {
-                    const p = input.signaturePlacements?.teacherSignature;
-                    const h = Math.round(56 * ((p?.scale ?? 100) / 100));
-                    const ml = Math.round((p?.offsetX ?? 0) * 0.75);
-                    const mt = Math.round((p?.offsetY ?? 0) * 0.75);
-                    return `<img src="${input.teacherSignature}" alt="TTD Guru Mapel" height="${h}" style="height:${h}pt;width:auto;vertical-align:middle;margin-left:${ml}pt;margin-top:${mt}pt;" />`;
-                  })()
-                : ''
-            }
-          </div>
-          <p style="text-align:center;margin-top:4pt;font-weight:bold;text-decoration:underline;">${esc(input.teacherName)}</p>
-          <p style="text-align:center;">${esc(formatNipDisplay(input.teacherNip))}</p>
+        <td style="width:50%;text-align:left;padding-left:28pt;border:none;vertical-align:top;">
+          <p style="text-align:left;margin:0;line-height:1.4;">${esc(input.kotaTanggal)}<br/>${esc(formatTeacherRoleForWord(input.mapel, input.jenjang))}</p>
         </td>
       </tr>
-    </table>
+      <tr>
+        <td style="width:50%;text-align:left;padding-left:20pt;border:none;height:62pt;vertical-align:middle;">
+          ${
+            isSafeImageDataUrl(input.schoolStamp)
+              ? (() => {
+                  const p = input.signaturePlacements?.schoolStamp;
+                  const h = Math.round(56 * ((p?.scale ?? 100) / 100));
+                  const ml = Math.round((p?.offsetX ?? 0) * 0.75);
+                  const mt = Math.round((p?.offsetY ?? 0) * 0.75);
+                  return `<img src="${input.schoolStamp}" alt="Stempel Sekolah" height="${h}" style="height:${h}pt;width:auto;vertical-align:middle;margin-right:8pt;margin-left:${ml}pt;margin-top:${mt}pt;" />`;
+                })()
+              : ''
+          }
+          ${
+            isSafeImageDataUrl(input.headmasterSignature)
+              ? (() => {
+                  const p = input.signaturePlacements?.headmasterSignature;
+                  const h = Math.round(54 * ((p?.scale ?? 100) / 100));
+                  const ml = Math.round((p?.offsetX ?? 0) * 0.75);
+                  const mt = Math.round((p?.offsetY ?? 0) * 0.75);
+                  return `<img src="${input.headmasterSignature}" alt="TTD Kepsek" height="${h}" style="height:${h}pt;width:auto;vertical-align:middle;margin-left:${ml}pt;margin-top:${mt}pt;" />`;
+                })()
+              : ''
+          }
+        </td>
+        <td style="width:50%;text-align:left;padding-left:28pt;border:none;height:62pt;vertical-align:middle;">
+          ${
+            isSafeImageDataUrl(input.teacherSignature)
+              ? (() => {
+                  const p = input.signaturePlacements?.teacherSignature;
+                  const h = Math.round(56 * ((p?.scale ?? 100) / 100));
+                  const ml = Math.round((p?.offsetX ?? 0) * 0.75);
+                  const mt = Math.round((p?.offsetY ?? 0) * 0.75);
+                  return `<img src="${input.teacherSignature}" alt="TTD Guru Mapel" height="${h}" style="height:${h}pt;width:auto;vertical-align:middle;margin-left:${ml}pt;margin-top:${mt}pt;" />`;
+                })()
+              : ''
+          }
+        </td>
+      </tr>
+      <tr>
+        <td style="width:50%;text-align:left;padding-left:20pt;border:none;vertical-align:top;">
+          <p style="text-align:left;margin:2pt 0 1pt 0;font-weight:bold;text-decoration:underline;">${esc(input.headmasterName)}</p>
+          <p style="text-align:left;margin:0;">${esc(formatNipDisplay(input.headmasterNip))}</p>
+        </td>
+        <td style="width:50%;text-align:left;padding-left:28pt;border:none;vertical-align:top;">
+          <p style="text-align:left;margin:2pt 0 1pt 0;font-weight:bold;text-decoration:underline;">${esc(input.teacherName)}</p>
+          <p style="text-align:left;margin:0;">${esc(formatNipDisplay(input.teacherNip))}</p>
+        </td>
+      </tr>
+    </table>`;
 
+  const lampiranHtml = options?.coreOnly
+    ? ''
+    : `
     <br clear="all" class="page-break" style="page-break-before:always;" />
+    <h3 style="${sectionBarStyle}margin-top:0;">G. LAMPIRAN PEMBELAJARAN LENGKAP (LAMPIRAN 1 &ndash; 9)</h3>
     <h3 style="background:#ecfdf5;padding:5pt;border-bottom:1.5pt solid #065f46;">LAMPIRAN 1. INSTRUMEN ASESMEN DIAGNOSTIK (AWAL PEMBELAJARAN)</h3>
     <p>${esc(content.lampiran1Diagnostik.pengantar)}</p>
     <p style="margin-top:6pt;"><strong>A. Daftar Pertanyaan Diagnostik Non-Kognitif (Kesiapan &amp; Minat Murid):</strong></p>${ol(content.lampiran1Diagnostik.instrumenNonKognitif)}
@@ -598,7 +677,27 @@ export function exportModuleToWord(input: ModuleFormInput, content: GeneratedMod
     </table>
     <div style="background:#f0fdfa;border:0.75pt solid #5eead4;padding:6pt;margin-top:8pt;">
       <p style="margin:0;"><strong>D. Prosedur Ketuntasan &amp; Koordinasi Wali Murid:</strong> Murid dengan capaian &lt; 75 mengikuti bimbingan remedial terfokus hingga mencapai KKTP (&ge; 75); murid pada rentang 75&ndash;79 memperoleh penguatan latihan mandiri; murid &ge; 80 diberikan tantangan pengayaan. Perkembangan hasil tindak lanjut dikomunikasikan berkala kepada orang tua melalui buku penghubung.</p>
-    </div>
+    </div>`;
+
+  const html = `
+  <html xmlns:o="urn:schemas-microsoft-com:office:office"
+        xmlns:w="urn:schemas-microsoft-com:office:word"
+        xmlns="http://www.w3.org/TR/REC-html40">
+  <head>
+    <meta charset="utf-8" />
+    <title>${options?.coreOnly ? 'Modul Ajar Inti (A-F)' : 'Modul Ajar & LKPD'} ${esc(input.mapel)}</title>
+    <style>
+      @page { size: A4 portrait; margin: 1.5cm; }
+      body { font-family: 'Times New Roman', 'Noto Serif', serif; font-size: 11pt; line-height: 1.45; color: #0f172a; }
+      table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+      td, th { vertical-align: top; }
+      p { margin: 0 0 5pt 0; text-align: justify; }
+      .page-break { page-break-before: always; }
+    </style>
+  </head>
+  <body>
+    ${coreHtml}
+    ${lampiranHtml}
   </body>
   </html>`;
 
@@ -609,7 +708,7 @@ export function exportModuleToWord(input: ModuleFormInput, content: GeneratedMod
     .replace(/[^a-zA-Z0-9_-]+/g, '_')
     .slice(0, 60);
   a.href = url;
-  a.download = `Modul_Ajar_LKPD_${safe}.doc`;
+  a.download = options?.coreOnly ? `Modul_Ajar_Inti_A_F_${safe}.doc` : `Modul_Ajar_LKPD_${safe}.doc`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

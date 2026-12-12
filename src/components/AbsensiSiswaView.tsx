@@ -8,6 +8,7 @@ import {
   UserPlus,
   Users,
 } from 'lucide-react';
+import { syncModulePertemuanConsistency } from '../data/paiCurriculum';
 import type {
   AttendanceStatus,
   ClassAttendanceState,
@@ -34,10 +35,11 @@ const STATUS_BADGE: Record<AttendanceStatus, { label: string; activeClass: strin
 
 export const AbsensiSiswaView: React.FC<AbsensiSiswaViewProps> = ({
   authToken,
-  input,
-  content,
+  input: rawInput,
+  content: rawContent,
   onNotify,
 }) => {
+  const { input, content } = syncModulePertemuanConsistency(rawInput, rawContent);
   const [attendance, setAttendance] = useState<ClassAttendanceState>({
     kelas: input.kelas,
     semester: input.semester,
@@ -336,34 +338,53 @@ export const AbsensiSiswaView: React.FC<AbsensiSiswaViewProps> = ({
       </div>
 
       {/* Meeting Metadata linked to Active Materi */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 border border-slate-200 rounded-2xl p-4 text-xs">
-        <div>
-          <label className="block font-bold text-slate-700 mb-1">Tanggal Pertemuan Ke-{activeMeeting}</label>
-          <input
-            type="date"
-            value={currentMeta.tanggal}
-            onChange={(e) => updateMeetingMeta({ tanggal: e.target.value })}
-            className="w-full p-2 border border-slate-300 rounded-xl bg-white"
-          />
-        </div>
-        <div>
-          <label className="block font-bold text-slate-700 mb-1">Submateri / Fokus Pertemuan</label>
-          <input
-            type="text"
-            value={currentMeta.materiPokok}
-            onChange={(e) => updateMeetingMeta({ materiPokok: e.target.value })}
-            className="w-full p-2 border border-slate-300 rounded-xl bg-white"
-          />
-        </div>
-        <div>
-          <label className="block font-bold text-slate-700 mb-1">Catatan Pembelajaran</label>
-          <input
-            type="text"
-            value={currentMeta.catatan}
-            onChange={(e) => updateMeetingMeta({ catatan: e.target.value })}
-            placeholder="Misal: Praktik hafalan berjalan tertib"
-            className="w-full p-2 border border-slate-300 rounded-xl bg-white"
-          />
+      <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3 text-xs">
+        {activeMeetingDetail && (
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 text-emerald-950">
+            <p className="text-[11px] font-medium">
+              <span className="font-bold">Fokus Modul Ajar Pertemuan Ke-{activeMeeting}:</span>{' '}
+              {activeMeetingDetail.judulPertemuan} ({activeMeetingDetail.alokasiWaktu})
+            </p>
+            {currentMeta.materiPokok !== activeMeetingDetail.judulPertemuan && (
+              <button
+                type="button"
+                onClick={() => updateMeetingMeta({ materiPokok: activeMeetingDetail.judulPertemuan })}
+                className="no-print px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold transition cursor-pointer shrink-0"
+              >
+                Sesuaikan ke Modul
+              </button>
+            )}
+          </div>
+        )}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label className="block font-bold text-slate-700 mb-1">Tanggal Pertemuan Ke-{activeMeeting}</label>
+            <input
+              type="date"
+              value={currentMeta.tanggal}
+              onChange={(e) => updateMeetingMeta({ tanggal: e.target.value })}
+              className="w-full p-2 border border-slate-300 rounded-xl bg-white"
+            />
+          </div>
+          <div>
+            <label className="block font-bold text-slate-700 mb-1">Submateri / Fokus Pertemuan</label>
+            <input
+              type="text"
+              value={currentMeta.materiPokok}
+              onChange={(e) => updateMeetingMeta({ materiPokok: e.target.value })}
+              className="w-full p-2 border border-slate-300 rounded-xl bg-white"
+            />
+          </div>
+          <div>
+            <label className="block font-bold text-slate-700 mb-1">Catatan Pembelajaran</label>
+            <input
+              type="text"
+              value={currentMeta.catatan}
+              onChange={(e) => updateMeetingMeta({ catatan: e.target.value })}
+              placeholder="Misal: Praktik hafalan berjalan tertib"
+              className="w-full p-2 border border-slate-300 rounded-xl bg-white"
+            />
+          </div>
         </div>
       </div>
 

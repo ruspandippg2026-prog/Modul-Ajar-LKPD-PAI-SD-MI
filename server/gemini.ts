@@ -2,7 +2,10 @@ import { GoogleGenAI, Type } from '@google/genai';
 import {
   buildAutoKktpFromModule,
   buildSubjectAwareModuleTemplate,
+  getPerMeetingAlokasi,
   getSubjectProfile,
+  normalizeAlokasiDisplay,
+  STANDARD_PENDAHULUAN_STEPS,
 } from '../src/data/paiCurriculum.ts';
 import type {
   BankSoalData,
@@ -164,8 +167,13 @@ export function normalizeGeneratedModuleContent(
   input: ModuleFormInput,
 ): GeneratedModuleContent {
   const meetingCount = sanitizePertemuanCount(input.pertemuanCount);
-  const normalizedInput: ModuleFormInput = { ...input, pertemuanCount: meetingCount };
+  const normalizedInput: ModuleFormInput = {
+    ...input,
+    pertemuanCount: meetingCount,
+    alokasiWaktu: normalizeAlokasiDisplay(input.alokasiWaktu, meetingCount, input.kelas),
+  };
   const fallback = buildSubjectAwareModuleTemplate(normalizedInput);
+  const perMeetingAlokasi = getPerMeetingAlokasi(normalizedInput.kelas);
   const src = raw ?? {};
 
   const rawPertemuanList = Array.isArray(src.pengalamanBelajar?.pertemuanList)
@@ -174,12 +182,17 @@ export function normalizeGeneratedModuleContent(
   const pertemuanList = Array.from({ length: meetingCount }, (_, idx) => {
     const fbP = fallback.pengalamanBelajar.pertemuanList[idx] ?? fallback.pengalamanBelajar.pertemuanList[0];
     const rP = rawPertemuanList[idx];
+    const rawPerMeeting = typeof rP?.alokasiWaktu === 'string' ? rP.alokasiWaktu.trim() : '';
+    const isLegacyPerMeeting =
+      /^(3|4)\s*JP\s*[×x]\s*35\s*Menit\s*(?:\(\s*(?:105|140)\s*Menit\s*\)|=\s*(?:105|140)\s*Menit)$/i.test(
+        rawPerMeeting,
+      );
     return {
       pertemuanKe: idx + 1,
       judulPertemuan: nonEmptyText(rP?.judulPertemuan, fbP.judulPertemuan),
-      alokasiWaktu: nonEmptyText(rP?.alokasiWaktu, fbP.alokasiWaktu),
+      alokasiWaktu: !rawPerMeeting || isLegacyPerMeeting ? fbP.alokasiWaktu || perMeetingAlokasi : rawPerMeeting,
       tujuanKhusus: nonEmptyText(rP?.tujuanKhusus, fbP.tujuanKhusus),
-      pendahuluan: nonEmptyStrings(rP?.pendahuluan, fbP.pendahuluan),
+      pendahuluan: [...STANDARD_PENDAHULUAN_STEPS],
       memahami: nonEmptyStrings(rP?.memahami, fbP.memahami),
       mengaplikasikan: nonEmptyStrings(rP?.mengaplikasikan, fbP.mengaplikasikan),
       refleksiInti: nonEmptyStrings(rP?.refleksiInti, fbP.refleksiInti),
@@ -914,7 +927,11 @@ function getSubjectPromptSpec(input: ModuleFormInput) {
 export async function generatePaiModule(input: ModuleFormInput): Promise<GeneratedModuleContent> {
   const ai = getGeminiClient();
   const meetingCount = sanitizePertemuanCount(input.pertemuanCount);
-  const normalizedInput: ModuleFormInput = { ...input, pertemuanCount: meetingCount };
+  const normalizedInput: ModuleFormInput = {
+    ...input,
+    pertemuanCount: meetingCount,
+    alokasiWaktu: normalizeAlokasiDisplay(input.alokasiWaktu, meetingCount, input.kelas),
+  };
   const isBahasaArab = input.mapel.toLowerCase().includes('bahasa arab');
   const subjectSpec = getSubjectPromptSpec(normalizedInput);
 
@@ -925,8 +942,8 @@ Susunlah Modul Ajar Bahasa Arab MI, LKPD, dan 10 LAMPIRAN LENGKAP dalam Bahasa I
 ATURAN WAJIB:
 1. Jenjang: ${normalizedInput.jenjang} (Madrasah Ibtidaiyah - memuat Dimensi Profil Lulusan & nilai P5-PPRA Kemenag), Mata Pelajaran: "${normalizedInput.mapel}", ${normalizedInput.fase} / ${normalizedInput.kelas}, Semester ${normalizedInput.semester} (${normalizedInput.semester === '1' ? 'Ganjil' : 'Genap'}).
 2. Integrasikan empat keterampilan berbahasa Arab (Maharah al-Lughah): Istima’ (menyimak), Kalam (berbicara/hiwar), Qira’ah (membaca berharakat), dan Kitabah (menulis/merangkai kata Arab) secara proporsional sesuai tingkat kelas ${normalizedInput.kelas} MI.
-3. Jumlah Pertemuan WAJIB TEPAT ${meetingCount} pertemuan di dalam pengalamanBelajar.pertemuanList (pertemuanKe: 1${meetingCount >= 2 ? ', 2' : ''}${meetingCount === 3 ? ', 3' : ''}). Setiap pertemuan berfokus pada subjek "Murid" dan memuat:
-   - pendahuluan (3-4 langkah konkret)
+3. Jumlah Pertemuan WAJIB TEPAT ${meetingCount} pertemuan di dalam pengalamanBelajar.pertemuanList (pertemuanKe: 1${meetingCount >= 2 ? ', 2' : ''}${meetingCount === 3 ? ', 3' : ''}), dengan alokasiWaktu per pertemuan "2 JP × 35 Menit (70 Menit)". Setiap pertemuan berfokus pada subjek "Murid" dan memuat:
+   - pendahuluan (8 langkah urutan kegiatan awal dari salam, sapa, doa, presensi, pengondisian kelas, apersepsi, penyampaian materi, hingga tujuan pembelajaran)
    - memahami (Mindful & Meaningful Learning: pengenalan mufradat berharakat, pelafalan, dan makna, 3 langkah konkret)
    - mengaplikasikan (Deep & Differentiated Learning: praktik hiwar/kalam, membaca qira'ah, atau latihan kitabah/tarkib, 3 langkah konkret)
    - refleksiInti (Joyful Learning: permainan bahasa Arab / evaluasi menyenangkan, 2-3 langkah konkret)
@@ -955,8 +972,8 @@ Susunlah Modul Ajar, LKPD, dan 10 LAMPIRAN LENGKAP dalam Bahasa Indonesia baku y
 
 ATURAN WAJIB:
 1. Jenjang: ${normalizedInput.jenjang} (${normalizedInput.jenjang === 'MI' ? 'Madrasah Ibtidaiyah - memuat Dimensi Profil Lulusan & nilai P5-PPRA Kemenag' : 'Sekolah Dasar - memuat Dimensi Profil Lulusan'}), Mata Pelajaran: "${normalizedInput.mapel}", ${normalizedInput.fase} / ${normalizedInput.kelas}, Semester ${normalizedInput.semester} (${normalizedInput.semester === '1' ? 'Ganjil' : 'Genap'}).
-2. Jumlah Pertemuan WAJIB TEPAT ${meetingCount} pertemuan di dalam pengalamanBelajar.pertemuanList (pertemuanKe: 1${meetingCount >= 2 ? ', 2' : ''}${meetingCount === 3 ? ', 3' : ''}). Setiap pertemuan harus berfokus pada subjek "Murid" dan memuat:
-   - pendahuluan (3-4 langkah konkret)
+2. Jumlah Pertemuan WAJIB TEPAT ${meetingCount} pertemuan di dalam pengalamanBelajar.pertemuanList (pertemuanKe: 1${meetingCount >= 2 ? ', 2' : ''}${meetingCount === 3 ? ', 3' : ''}), dengan alokasiWaktu per pertemuan "2 JP × 35 Menit (70 Menit)". Setiap pertemuan harus berfokus pada subjek "Murid" dan memuat:
+   - pendahuluan (8 langkah urutan kegiatan awal dari salam, sapa, doa, presensi, pengondisian kelas, apersepsi, penyampaian materi, hingga tujuan pembelajaran)
    - memahami (Mindful & Meaningful Learning, 3 langkah konkret)
    - mengaplikasikan (Deep & Differentiated Learning, 3 langkah konkret)
    - refleksiInti (Joyful Learning, 2-3 langkah konkret)

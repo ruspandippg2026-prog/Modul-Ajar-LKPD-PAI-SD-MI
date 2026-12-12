@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Archive,
   ArrowUpRight,
@@ -43,7 +43,7 @@ import { InteractiveLkpdView } from './components/InteractiveLkpdView';
 import { InteractiveMediaView } from './components/InteractiveMediaView';
 import { KktpView } from './components/KktpView';
 import { ModuleDocumentView } from './components/ModuleDocumentView';
-import { SettingsModal } from './components/SettingsModal';
+import { type AppliedCurriculumSnapshot, SettingsModal } from './components/SettingsModal';
 import { type SignatureAssetKey } from './components/SignatureUploadPanel';
 import {
   DEFAULT_SD_MI_MODULE_CONTENT,
@@ -57,6 +57,7 @@ import {
   getSuggestedTujuanPembelajaran,
   getSuggestedTujuanPembelajaranList,
   parseModuleLines,
+  syncModulePertemuanConsistency,
 } from './data/paiCurriculum';
 import type {
   ActiveMode,
@@ -70,9 +71,20 @@ import type {
 } from './types/module';
 import { exportModuleToWord } from './utils/exportWord';
 import { buildUnifiedMediaCtx } from './utils/moduleMediaCtx';
+import {
+  downloadElementAsPdf,
+  downloadScopedPdf,
+  isLampiranPrintId,
+  type LampiranPrintId,
+  type PrintPdfScope,
+} from './utils/printPdf';
+
+const AUTH_TOKEN_STORAGE_KEY = 'pai_auth_token_v1';
+const getActiveDraftStorageKey = (userId: number) => `pai_active_module_draft_v1_${userId}`;
 
 type MainViewMode =
   | 'full'
+  | 'inti'
   | 'interactive-lkpd'
   | 'kktp'
   | 'attendance'
@@ -114,7 +126,8 @@ export default function App() {
   const [profilePhotoError, setProfilePhotoError] = useState(false);
   const [mediaSid, setMediaSid] = useState<string | null>(null);
   const placementSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const appliedCurriculumRef = useRef({
+  const hasRestoredOrEditedModuleRef = useRef(false);
+  const appliedCurriculumRef = useRef<AppliedCurriculumSnapshot>({
     jenjang: formInput.jenjang,
     mapel: formInput.mapel,
     kelas: formInput.kelas,
@@ -126,9 +139,14 @@ export default function App() {
     alurTujuanPembelajaran: formInput.alurTujuanPembelajaran || '',
   });
 
+  const syncedModule = useMemo(
+    () => syncModulePertemuanConsistency(formInput, moduleContent),
+    [formInput, moduleContent],
+  );
+
   useEffect(() => {
     if (!authToken || !currentUser || currentUser.mustChangePassword) return;
-    const ctxPayload = buildUnifiedMediaCtx(formInput, moduleContent);
+    const ctxPayload = buildUnifiedMediaCtx(syncedModule.input, syncedModule.content);
     try {
       window.localStorage.setItem('pai_media_cert_ctx', JSON.stringify(ctxPayload));
     } catch {
@@ -152,7 +170,7 @@ export default function App() {
         .catch(() => {});
     }, 250);
     return () => clearTimeout(timer);
-  }, [authToken, currentUser, formInput, moduleContent]);
+  }, [authToken, currentUser, syncedModule]);
 
   useEffect(() => {
     return () => {
@@ -171,6 +189,51 @@ export default function App() {
     }, 3500);
   };
 
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+
+  const persistActiveDraftNow = (
+    userId: number,
+    inputData: ModuleFormInput,
+    contentData: GeneratedModuleContent,
+    modId: number | null,
+    savedFlag: boolean,
+  ) => {
+    try {
+      const lightweightInput: ModuleFormInput = {
+        ...inputData,
+        teacherSignature: '',
+        headmasterSignature: '',
+        schoolStamp: '',
+      };
+      window.localStorage.setItem(
+        getActiveDraftStorageKey(userId),
+        JSON.stringify({
+          input: lightweightInput,
+          content: contentData,
+          editingModuleId: modId,
+          hasSavedOnce: savedFlag,
+        }),
+      );
+    } catch {
+      // ignore storage quota errors
+    }
+  };
+
+  useEffect(() => {
+    if (!authToken || !currentUser || currentUser.mustChangePassword) return;
+    if (!hasRestoredOrEditedModuleRef.current) return;
+    const timer = setTimeout(() => {
+      persistActiveDraftNow(
+        currentUser.id,
+        syncedModule.input,
+        syncedModule.content,
+        editingModuleId,
+        hasSavedOnce,
+      );
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [authToken, currentUser, syncedModule, editingModuleId, hasSavedOnce]);
+
   const loadAppInfo = async () => {
     try {
       const res = await fetch('/api/app-info');
@@ -181,6 +244,20 @@ export default function App() {
         if (data.defaultAdminEmail) setDefaultAdminEmail(data.defaultAdminEmail);
         if (data.appUrl) setAppUrl(data.appUrl);
       }
+      const storedToken = window.localStorage.getItem(AUTH_TOKEN_STORAGE_KEY);
+      if (storedToken) {
+        const meRes = await fetch('/api/auth/me', {
+          headers: { Authorization: `Bearer ${storedToken}` },
+        });
+        if (meRes.ok) {
+          const meData = await meRes.json();
+          if (meData?.user) {
+            applyUserSession(storedToken, meData.user);
+            return;
+          }
+        }
+        window.localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);
+      }
     } catch {
       // ignore initial check error
     } finally {
@@ -190,16 +267,79 @@ export default function App() {
 
   useEffect(() => {
     loadAppInfo();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const fetchModules = async (token: string) => {
+  const restoreModuleFromSavedRecord = (record: SavedModuleRecord, user: UserProfile) => {
+    const fallbackAtp = getSuggestedAtpList(
+      record.input.mapel,
+      record.input.fase,
+      record.input.kelas,
+      record.input.semester,
+      record.input.pertemuanCount,
+      record.input.materiPokok,
+    );
+    const resolvedAtp =
+      Array.isArray(record.content.desainPembelajaran?.alurTujuanPembelajaran) &&
+      record.content.desainPembelajaran.alurTujuanPembelajaran.length > 0
+        ? record.content.desainPembelajaran.alurTujuanPembelajaran
+        : fallbackAtp;
+    const resolvedTpText =
+      Array.isArray(record.content.desainPembelajaran?.tujuanPembelajaran) &&
+      record.content.desainPembelajaran.tujuanPembelajaran.length > 0
+        ? record.content.desainPembelajaran.tujuanPembelajaran.join('\n')
+        : record.input.tujuanPembelajaran;
+    const resolvedInput: ModuleFormInput = {
+      ...record.input,
+      kotaTanggal:
+        !record.input.kotaTanggal || record.input.kotaTanggal.trim() === 'Indonesia, November 2026'
+          ? 'Ciomas, 15 Desember 2026'
+          : record.input.kotaTanggal,
+      tujuanPembelajaran: resolvedTpText,
+      alurTujuanPembelajaran: record.input.alurTujuanPembelajaran || resolvedAtp.join('\n'),
+      teacherSignature: user.teacherSignature || record.input.teacherSignature || '',
+      headmasterSignature: user.headmasterSignature || record.input.headmasterSignature || '',
+      schoolStamp: user.schoolStamp || record.input.schoolStamp || '',
+      signaturePlacements: user.signaturePlacements || record.input.signaturePlacements,
+    };
+    const synced = syncModulePertemuanConsistency(resolvedInput, {
+      ...record.content,
+      desainPembelajaran: {
+        ...record.content.desainPembelajaran,
+        alurTujuanPembelajaran: resolvedAtp,
+      },
+    });
+    hasRestoredOrEditedModuleRef.current = true;
+    setFormInput(synced.input);
+    setModuleContent(synced.content);
+    setEditingModuleId(record.id);
+    setHasSavedOnce(true);
+    setIsNewModuleDraft(false);
+    appliedCurriculumRef.current = {
+      jenjang: synced.input.jenjang,
+      mapel: synced.input.mapel,
+      kelas: synced.input.kelas,
+      semester: synced.input.semester,
+      pertemuanCount: synced.input.pertemuanCount,
+      materiPokok: synced.input.materiPokok,
+      capaianPembelajaran: synced.input.capaianPembelajaran,
+      tujuanPembelajaran: synced.input.tujuanPembelajaran,
+      alurTujuanPembelajaran: synced.input.alurTujuanPembelajaran || '',
+    };
+  };
+
+  const fetchModules = async (token: string, userForAutoRestore?: UserProfile) => {
     try {
       const res = await fetch('/api/modules', {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) {
         const data = await res.json();
-        setSavedModules(Array.isArray(data.modules) ? data.modules : []);
+        const list = Array.isArray(data.modules) ? (data.modules as SavedModuleRecord[]) : [];
+        setSavedModules(list);
+        if (!hasRestoredOrEditedModuleRef.current && list.length > 0 && userForAutoRestore) {
+          restoreModuleFromSavedRecord(list[0], userForAutoRestore);
+        }
       }
     } catch {
       // ignore transient error
@@ -210,29 +350,83 @@ export default function App() {
     setAuthToken(token);
     setCurrentUser(user);
     setAdminClaimed(true);
-    setFormInput((prev) => {
-      const nextSchool = user.schoolName || prev.schoolName;
-      const detectedJenjang = /\b(MI|MIS|MIN|MADRASAH)\b/i.test(nextSchool)
-        ? 'MI'
-        : /\b(SD|SDN|SDS|SDIT)\b/i.test(nextSchool)
-          ? 'SD'
-          : prev.jenjang;
-      appliedCurriculumRef.current.jenjang = detectedJenjang;
-      return {
-        ...prev,
-        jenjang: detectedJenjang,
-        teacherName: user.name || prev.teacherName,
-        teacherNip: user.nip || prev.teacherNip,
-        schoolName: nextSchool,
-        teacherSignature: user.teacherSignature ?? prev.teacherSignature,
-        headmasterSignature: user.headmasterSignature ?? prev.headmasterSignature,
-        schoolStamp: user.schoolStamp ?? prev.schoolStamp,
-        signaturePlacements: user.signaturePlacements ?? prev.signaturePlacements,
-      };
-    });
+    try {
+      window.localStorage.setItem(AUTH_TOKEN_STORAGE_KEY, token);
+    } catch {
+      // ignore storage quota errors
+    }
+
+    let restoredFromLocal = false;
+    try {
+      const rawDraft = window.localStorage.getItem(getActiveDraftStorageKey(user.id));
+      if (rawDraft) {
+        const parsed = JSON.parse(rawDraft) as {
+          input?: ModuleFormInput;
+          content?: GeneratedModuleContent;
+          editingModuleId?: number | null;
+          hasSavedOnce?: boolean;
+        };
+        if (parsed?.input && parsed?.content) {
+          const synced = syncModulePertemuanConsistency(
+            {
+              ...parsed.input,
+              teacherSignature: user.teacherSignature ?? parsed.input.teacherSignature ?? '',
+              headmasterSignature: user.headmasterSignature ?? parsed.input.headmasterSignature ?? '',
+              schoolStamp: user.schoolStamp ?? parsed.input.schoolStamp ?? '',
+              signaturePlacements: user.signaturePlacements ?? parsed.input.signaturePlacements,
+            },
+            parsed.content,
+          );
+          hasRestoredOrEditedModuleRef.current = true;
+          restoredFromLocal = true;
+          setFormInput(synced.input);
+          setModuleContent(synced.content);
+          setEditingModuleId(typeof parsed.editingModuleId === 'number' ? parsed.editingModuleId : null);
+          setHasSavedOnce(Boolean(parsed.hasSavedOnce));
+          appliedCurriculumRef.current = {
+            jenjang: synced.input.jenjang,
+            mapel: synced.input.mapel,
+            kelas: synced.input.kelas,
+            semester: synced.input.semester,
+            pertemuanCount: synced.input.pertemuanCount,
+            materiPokok: synced.input.materiPokok,
+            capaianPembelajaran: synced.input.capaianPembelajaran,
+            tujuanPembelajaran: synced.input.tujuanPembelajaran,
+            alurTujuanPembelajaran: synced.input.alurTujuanPembelajaran || '',
+          };
+        }
+      }
+    } catch {
+      // ignore malformed draft
+    }
+
+    if (!restoredFromLocal) {
+      hasRestoredOrEditedModuleRef.current = false;
+      setFormInput((prev) => {
+        const nextSchool = user.schoolName || prev.schoolName;
+        const detectedJenjang = /\b(MI|MIS|MIN|MADRASAH)\b/i.test(nextSchool)
+          ? 'MI'
+          : /\b(SD|SDN|SDS|SDIT)\b/i.test(nextSchool)
+            ? 'SD'
+            : prev.jenjang;
+        appliedCurriculumRef.current.jenjang = detectedJenjang;
+        return {
+          ...prev,
+          jenjang: detectedJenjang,
+          teacherName: user.name || prev.teacherName,
+          teacherNip: user.nip || prev.teacherNip,
+          schoolName: nextSchool,
+          teacherSignature: user.teacherSignature ?? prev.teacherSignature,
+          headmasterSignature: user.headmasterSignature ?? prev.headmasterSignature,
+          schoolStamp: user.schoolStamp ?? prev.schoolStamp,
+          signaturePlacements: user.signaturePlacements ?? prev.signaturePlacements,
+        };
+      });
+    }
+
     if (!user.mustChangePassword) {
       setViewMode(user.role === 'admin' && user.activeMode === 'admin' ? 'admin' : 'full');
-      fetchModules(token);
+      fetchModules(token, restoredFromLocal ? undefined : user);
     }
   };
 
@@ -374,6 +568,12 @@ export default function App() {
         // ignore network error
       }
     }
+    try {
+      window.localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);
+    } catch {
+      // ignore storage error
+    }
+    hasRestoredOrEditedModuleRef.current = false;
     setAuthToken(null);
     setCurrentUser(null);
     setEditingModuleId(null);
@@ -404,8 +604,113 @@ export default function App() {
     }
   };
 
+  const waitForElementById = (id: string, timeoutMs = 2000): Promise<HTMLElement | null> =>
+    new Promise((resolve) => {
+      const start = Date.now();
+      const check = () => {
+        const el = document.getElementById(id);
+        if (el) {
+          resolve(el);
+          return;
+        }
+        if (Date.now() - start >= timeoutMs) {
+          resolve(null);
+          return;
+        }
+        setTimeout(check, 40);
+      };
+      check();
+    });
+
+  const handleDownloadPdf = async (scope: PrintPdfScope) => {
+    if (downloadingPdf) return;
+    setDownloadingPdf(true);
+    showToast('Sedang menyiapkan file PDF, mohon tunggu...');
+    try {
+      const targetId = isLampiranPrintId(scope) ? scope : 'full-document-container';
+      const alreadyMounted = Boolean(document.getElementById(targetId));
+
+      if (!alreadyMounted) {
+        setViewMode(scope === 'inti' && viewMode !== 'full' ? 'inti' : 'full');
+        const found = await waitForElementById(targetId, 2000);
+        if (!found) {
+          showToast('Dokumen belum siap di layar. Silakan buka tampilan dokumen lalu coba lagi.');
+          return;
+        }
+        await new Promise((r) => setTimeout(r, 80));
+      }
+
+      const fileName = await downloadScopedPdf(
+        scope,
+        syncedModule.input.materiPokok,
+        syncedModule.input.kelas,
+      );
+      showToast(`File PDF berhasil diunduh: ${fileName}`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal membuat file PDF.';
+      showToast(msg);
+    } finally {
+      setDownloadingPdf(false);
+    }
+  };
+
+  const handleDownloadCurrentViewPdf = async () => {
+    if (
+      viewMode === 'full' ||
+      viewMode === 'inti' ||
+      viewMode === 'archive' ||
+      viewMode === 'interactive-media'
+    ) {
+      await handleDownloadPdf('inti');
+      return;
+    }
+    if (downloadingPdf) return;
+    const container = document.querySelector<HTMLElement>('main.print-only-container');
+    if (!container) {
+      showToast('Konten halaman belum siap untuk diunduh sebagai PDF.');
+      return;
+    }
+    setDownloadingPdf(true);
+    showToast('Sedang menyiapkan file PDF, mohon tunggu...');
+    try {
+      const viewPrefix =
+        viewMode === 'kktp'
+          ? 'KKTP'
+          : viewMode === 'attendance'
+            ? 'Absensi_Siswa'
+            : viewMode === 'bank-soal'
+              ? 'Bank_Soal_55'
+              : viewMode === 'interactive-lkpd'
+                ? 'LKPD_Interaktif'
+                : 'Dokumen';
+      const fileName = await downloadElementAsPdf(
+        container,
+        `${viewPrefix}_${syncedModule.input.materiPokok}_${syncedModule.input.kelas}`,
+      );
+      showToast(`File PDF berhasil diunduh: ${fileName}`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal membuat file PDF.';
+      showToast(msg);
+    } finally {
+      setDownloadingPdf(false);
+    }
+  };
+
   const scrollToSection = (sectionId: string) => {
-    setViewMode('full');
+    const coreSections = new Set([
+      'sec-identitas',
+      'sec-profil',
+      'sec-desain',
+      'sec-pengalaman',
+      'sec-pertemuan-1',
+      'sec-pertemuan-2',
+      'sec-pertemuan-3',
+      'sec-asesmen',
+      'sec-glosarium',
+    ]);
+    if (viewMode !== 'inti' || !coreSections.has(sectionId)) {
+      setViewMode('full');
+    }
     setTimeout(() => {
       const el = document.getElementById(sectionId);
       if (el) {
@@ -414,24 +719,8 @@ export default function App() {
     }, 60);
   };
 
-  const didCoreTopicOrStructureChange =
-    isNewModuleDraft ||
-    formInput.jenjang !== appliedCurriculumRef.current.jenjang ||
-    formInput.mapel !== appliedCurriculumRef.current.mapel ||
-    formInput.kelas !== appliedCurriculumRef.current.kelas ||
-    formInput.semester !== appliedCurriculumRef.current.semester ||
-    formInput.pertemuanCount !== appliedCurriculumRef.current.pertemuanCount ||
-    formInput.materiPokok.trim() !== appliedCurriculumRef.current.materiPokok.trim();
-
-  const didDesignFieldsChange =
-    formInput.capaianPembelajaran.trim() !== appliedCurriculumRef.current.capaianPembelajaran.trim() ||
-    formInput.tujuanPembelajaran.trim() !== appliedCurriculumRef.current.tujuanPembelajaran.trim() ||
-    (formInput.alurTujuanPembelajaran || '').trim() !==
-      appliedCurriculumRef.current.alurTujuanPembelajaran.trim();
-
-  const hasCurriculumIdentityChanged = didCoreTopicOrStructureChange || didDesignFieldsChange;
-
   const handleStartNewModule = () => {
+    hasRestoredOrEditedModuleRef.current = true;
     setEditingModuleId(null);
     setHasSavedOnce(false);
     setEditMode(false);
@@ -460,105 +749,147 @@ export default function App() {
     setSettingsOpen(true);
   };
 
-  const handleApplySettingsOnly = async () => {
+  const handleApplySettingsOnly = async (nextDraft: ModuleFormInput) => {
+    hasRestoredOrEditedModuleRef.current = true;
     await handleApplyAllSignatures(true);
     const prevApplied = appliedCurriculumRef.current;
     const topicOrMapelChanged =
       isNewModuleDraft ||
-      formInput.jenjang !== prevApplied.jenjang ||
-      formInput.mapel !== prevApplied.mapel ||
-      formInput.materiPokok.trim() !== prevApplied.materiPokok.trim();
+      nextDraft.jenjang !== prevApplied.jenjang ||
+      nextDraft.mapel !== prevApplied.mapel ||
+      nextDraft.materiPokok.trim() !== prevApplied.materiPokok.trim();
 
-    if (didCoreTopicOrStructureChange) {
-      const rebuiltContent = buildSubjectAwareModuleTemplate(formInput);
-      setModuleContent(rebuiltContent);
+    const structureChanged =
+      topicOrMapelChanged ||
+      nextDraft.kelas !== prevApplied.kelas ||
+      nextDraft.semester !== prevApplied.semester;
+
+    const pertemuanOrDesignChanged =
+      nextDraft.pertemuanCount !== prevApplied.pertemuanCount ||
+      nextDraft.capaianPembelajaran.trim() !== prevApplied.capaianPembelajaran.trim() ||
+      nextDraft.tujuanPembelajaran.trim() !== prevApplied.tujuanPembelajaran.trim() ||
+      (nextDraft.alurTujuanPembelajaran || '').trim() !== prevApplied.alurTujuanPembelajaran.trim();
+
+    if (structureChanged) {
+      const rebuiltContent = buildSubjectAwareModuleTemplate(nextDraft);
+      const synced = syncModulePertemuanConsistency(nextDraft, rebuiltContent);
+      const finalContent: GeneratedModuleContent = {
+        ...synced.content,
+        kktp: buildAutoKktpFromModule(synced.input, synced.content),
+      };
+      setFormInput(synced.input);
+      setModuleContent(finalContent);
+      const nextModId = topicOrMapelChanged ? null : editingModuleId;
+      const nextSavedFlag = topicOrMapelChanged ? false : hasSavedOnce;
       if (topicOrMapelChanged) {
         setEditingModuleId(null);
         setHasSavedOnce(false);
       }
+      if (currentUser) {
+        persistActiveDraftNow(currentUser.id, synced.input, finalContent, nextModId, nextSavedFlag);
+      }
       appliedCurriculumRef.current = {
-        jenjang: formInput.jenjang,
-        mapel: formInput.mapel,
-        kelas: formInput.kelas,
-        semester: formInput.semester,
-        pertemuanCount: formInput.pertemuanCount,
-        materiPokok: formInput.materiPokok,
-        capaianPembelajaran: formInput.capaianPembelajaran,
-        tujuanPembelajaran: formInput.tujuanPembelajaran,
-        alurTujuanPembelajaran: formInput.alurTujuanPembelajaran || '',
+        jenjang: synced.input.jenjang,
+        mapel: synced.input.mapel,
+        kelas: synced.input.kelas,
+        semester: synced.input.semester,
+        pertemuanCount: synced.input.pertemuanCount,
+        materiPokok: synced.input.materiPokok,
+        capaianPembelajaran: synced.input.capaianPembelajaran,
+        tujuanPembelajaran: synced.input.tujuanPembelajaran,
+        alurTujuanPembelajaran: synced.input.alurTujuanPembelajaran || '',
       };
       setIsNewModuleDraft(false);
       setSettingsOpen(false);
       setViewMode('full');
       showToast(
-        `Modul Ajar, TP, ATP & seluruh lampiran ${formInput.mapel} (${formInput.kelas}, Sem ${formInput.semester}, ${formInput.pertemuanCount}x Pertemuan) berhasil diperbarui sesuai mapel.`,
+        `Modul Ajar, TP, ATP & seluruh lampiran ${synced.input.mapel} (${synced.input.kelas}, Sem ${synced.input.semester}, ${synced.input.pertemuanCount}x Pertemuan) berhasil diperbarui sesuai mapel.`,
       );
       return;
     }
 
-    if (didDesignFieldsChange) {
+    if (pertemuanOrDesignChanged) {
       const nextTpList = parseModuleLines(
-        formInput.tujuanPembelajaran,
+        nextDraft.tujuanPembelajaran,
         getSuggestedTujuanPembelajaranList(
-          formInput.mapel,
-          formInput.kelas,
-          formInput.materiPokok,
-          formInput.jenjang,
+          nextDraft.mapel,
+          nextDraft.kelas,
+          nextDraft.materiPokok,
+          nextDraft.jenjang,
         ),
       );
       const nextAtpList = parseModuleLines(
-        formInput.alurTujuanPembelajaran,
+        nextDraft.alurTujuanPembelajaran,
         getSuggestedAtpList(
-          formInput.mapel,
-          formInput.fase,
-          formInput.kelas,
-          formInput.semester,
-          formInput.pertemuanCount,
-          formInput.materiPokok,
+          nextDraft.mapel,
+          nextDraft.fase,
+          nextDraft.kelas,
+          nextDraft.semester,
+          nextDraft.pertemuanCount,
+          nextDraft.materiPokok,
         ),
       );
-      setModuleContent((prev) => {
-        const updated: GeneratedModuleContent = {
-          ...prev,
-          desainPembelajaran: {
-            ...prev.desainPembelajaran,
-            tujuanPembelajaran: nextTpList,
-            alurTujuanPembelajaran: nextAtpList,
-          },
-        };
-        return {
-          ...updated,
-          kktp: buildAutoKktpFromModule(formInput, updated),
-        };
-      });
+      const baseUpdated: GeneratedModuleContent = {
+        ...moduleContent,
+        desainPembelajaran: {
+          ...moduleContent.desainPembelajaran,
+          tujuanPembelajaran: nextTpList,
+          alurTujuanPembelajaran: nextAtpList,
+        },
+      };
+      const synced = syncModulePertemuanConsistency(nextDraft, baseUpdated);
+      const finalContent: GeneratedModuleContent = {
+        ...synced.content,
+        kktp: buildAutoKktpFromModule(synced.input, synced.content),
+      };
+      setFormInput(synced.input);
+      setModuleContent(finalContent);
+      if (currentUser) {
+        persistActiveDraftNow(currentUser.id, synced.input, finalContent, editingModuleId, hasSavedOnce);
+      }
       appliedCurriculumRef.current = {
         ...appliedCurriculumRef.current,
-        capaianPembelajaran: formInput.capaianPembelajaran,
-        tujuanPembelajaran: formInput.tujuanPembelajaran,
-        alurTujuanPembelajaran: formInput.alurTujuanPembelajaran || '',
+        pertemuanCount: synced.input.pertemuanCount,
+        capaianPembelajaran: synced.input.capaianPembelajaran,
+        tujuanPembelajaran: synced.input.tujuanPembelajaran,
+        alurTujuanPembelajaran: synced.input.alurTujuanPembelajaran || '',
       };
       setIsNewModuleDraft(false);
       setSettingsOpen(false);
       setViewMode('full');
-      showToast('CP, Tujuan Pembelajaran (TP), ATP, dan KKTP berhasil diperbarui.');
+      showToast(
+        `Rancangan ${synced.input.pertemuanCount}x Pertemuan, ATP, Pengalaman Belajar, LKPD, Absensi & Media Interaktif berhasil diselaraskan.`,
+      );
       return;
     }
 
-    setModuleContent((prev) => ({
-      ...prev,
-      kktp: buildAutoKktpFromModule(formInput, prev),
-    }));
+    const synced = syncModulePertemuanConsistency(nextDraft, moduleContent);
+    const updatedIdentityContent: GeneratedModuleContent = {
+      ...synced.content,
+      kktp: buildAutoKktpFromModule(synced.input, synced.content),
+    };
+    setFormInput(synced.input);
+    setModuleContent(updatedIdentityContent);
+    if (currentUser) {
+      persistActiveDraftNow(
+        currentUser.id,
+        synced.input,
+        updatedIdentityContent,
+        editingModuleId,
+        hasSavedOnce,
+      );
+    }
     setIsNewModuleDraft(false);
     setSettingsOpen(false);
     showToast('Identitas, TTD & Stempel berhasil diterapkan ke seluruh dokumen.');
   };
 
-  const handleGenerateModuleAI = async () => {
+  const handleGenerateModuleAI = async (nextDraft: ModuleFormInput) => {
     if (!authToken) return;
     setGenerating(true);
     try {
       const lightweightInput: ModuleFormInput = {
-        ...formInput,
+        ...nextDraft,
         teacherSignature: '',
         headmasterSignature: '',
         schoolStamp: '',
@@ -587,50 +918,87 @@ export default function App() {
         data.content.desainPembelajaran.alurTujuanPembelajaran.length > 0
           ? data.content.desainPembelajaran.alurTujuanPembelajaran
           : getSuggestedAtpList(
-              formInput.mapel,
-              formInput.fase,
-              formInput.kelas,
-              formInput.semester,
-              formInput.pertemuanCount,
-              formInput.materiPokok,
+              nextDraft.mapel,
+              nextDraft.fase,
+              nextDraft.kelas,
+              nextDraft.semester,
+              nextDraft.pertemuanCount,
+              nextDraft.materiPokok,
             );
-      const nextInput: ModuleFormInput = {
-        ...formInput,
+      const preSyncInput: ModuleFormInput = {
+        ...nextDraft,
         tujuanPembelajaran:
           Array.isArray(data.content?.desainPembelajaran?.tujuanPembelajaran) &&
           data.content.desainPembelajaran.tujuanPembelajaran.length > 0
             ? data.content.desainPembelajaran.tujuanPembelajaran.join('\n')
-            : formInput.tujuanPembelajaran,
+            : nextDraft.tujuanPembelajaran,
         alurTujuanPembelajaran: generatedAtp.join('\n'),
       };
-      const syncedContent: GeneratedModuleContent = {
+      const preSyncContent: GeneratedModuleContent = {
         ...data.content,
         desainPembelajaran: {
           ...data.content.desainPembelajaran,
           alurTujuanPembelajaran: generatedAtp,
         },
-        kktp: buildAutoKktpFromModule(nextInput, data.content),
       };
-      setFormInput(nextInput);
+      const synced = syncModulePertemuanConsistency(preSyncInput, preSyncContent);
+      const syncedContent: GeneratedModuleContent = {
+        ...synced.content,
+        kktp: buildAutoKktpFromModule(synced.input, synced.content),
+      };
+      hasRestoredOrEditedModuleRef.current = true;
+      setFormInput(synced.input);
       setModuleContent(syncedContent);
-      setEditingModuleId(null);
-      setHasSavedOnce(false);
+
+      let autoSavedId: number | null = null;
+      let autoSavedFlag = false;
+      try {
+        const autoTitle = `${synced.input.materiPokok} (${synced.input.jenjang} ${synced.input.kelas} Sem ${synced.input.semester})`;
+        const saveRes = await fetch('/api/modules', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${authToken}`,
+          },
+          body: JSON.stringify({
+            title: autoTitle,
+            input: synced.input,
+            content: syncedContent,
+          }),
+        });
+        if (saveRes.ok) {
+          const saveData = await saveRes.json();
+          if (typeof saveData?.module?.id === 'number') {
+            autoSavedId = saveData.module.id;
+            autoSavedFlag = true;
+            await fetchModules(authToken);
+          }
+        }
+      } catch {
+        // local draft still preserves the generated module
+      }
+
+      setEditingModuleId(autoSavedId);
+      setHasSavedOnce(autoSavedFlag);
+      if (currentUser) {
+        persistActiveDraftNow(currentUser.id, synced.input, syncedContent, autoSavedId, autoSavedFlag);
+      }
       setIsNewModuleDraft(false);
       appliedCurriculumRef.current = {
-        jenjang: nextInput.jenjang,
-        mapel: nextInput.mapel,
-        kelas: nextInput.kelas,
-        semester: nextInput.semester,
-        pertemuanCount: nextInput.pertemuanCount,
-        materiPokok: nextInput.materiPokok,
-        capaianPembelajaran: nextInput.capaianPembelajaran,
-        tujuanPembelajaran: nextInput.tujuanPembelajaran,
-        alurTujuanPembelajaran: nextInput.alurTujuanPembelajaran || '',
+        jenjang: synced.input.jenjang,
+        mapel: synced.input.mapel,
+        kelas: synced.input.kelas,
+        semester: synced.input.semester,
+        pertemuanCount: synced.input.pertemuanCount,
+        materiPokok: synced.input.materiPokok,
+        capaianPembelajaran: synced.input.capaianPembelajaran,
+        tujuanPembelajaran: synced.input.tujuanPembelajaran,
+        alurTujuanPembelajaran: synced.input.alurTujuanPembelajaran || '',
       };
       setSettingsOpen(false);
       setViewMode('full');
       showToast(
-        `Modul Ajar ${nextInput.mapel}, TP, ATP, KKTP & Lampiran Lengkap (${nextInput.jenjang} ${nextInput.kelas}, Sem ${nextInput.semester}, ${nextInput.pertemuanCount}x Pertemuan) berhasil disusun.`,
+        `Modul Ajar ${synced.input.mapel}, TP, ATP, KKTP & Lampiran Lengkap (${synced.input.jenjang} ${synced.input.kelas}, Sem ${synced.input.semester}, ${synced.input.pertemuanCount}x Pertemuan) berhasil disusun & tersimpan.`,
       );
     } catch {
       showToast('Terjadi gangguan jaringan saat menyusun modul.');
@@ -642,7 +1010,8 @@ export default function App() {
   const handleSaveModuleToCloud = async () => {
     if (!authToken) return;
     setSaving(true);
-    const title = `${formInput.materiPokok} (${formInput.jenjang} ${formInput.kelas} Sem ${formInput.semester})`;
+    const synced = syncModulePertemuanConsistency(formInput, moduleContent);
+    const title = `${synced.input.materiPokok} (${synced.input.jenjang} ${synced.input.kelas} Sem ${synced.input.semester})`;
     try {
       const url = editingModuleId ? `/api/modules/${editingModuleId}` : '/api/modules';
       const method = editingModuleId ? 'PUT' : 'POST';
@@ -654,8 +1023,8 @@ export default function App() {
         },
         body: JSON.stringify({
           title,
-          input: formInput,
-          content: moduleContent,
+          input: synced.input,
+          content: synced.content,
         }),
       });
       const data = await res.json();
@@ -663,8 +1032,14 @@ export default function App() {
         showToast(data.error || 'Gagal menyimpan modul ke server pusat.');
         return;
       }
+      hasRestoredOrEditedModuleRef.current = true;
+      setFormInput(synced.input);
+      setModuleContent(synced.content);
       setEditingModuleId(data.module.id);
       setHasSavedOnce(true);
+      if (currentUser) {
+        persistActiveDraftNow(currentUser.id, synced.input, synced.content, data.module.id, true);
+      }
       await fetchModules(authToken);
       showToast('Modul Ajar berhasil disimpan aman ke penyimpanan terpusat.');
     } catch {
@@ -702,6 +1077,10 @@ export default function App() {
         : record.input.tujuanPembelajaran;
     const resolvedInput: ModuleFormInput = {
       ...record.input,
+      kotaTanggal:
+        !record.input.kotaTanggal || record.input.kotaTanggal.trim() === 'Indonesia, November 2026'
+          ? 'Ciomas, 15 Desember 2026'
+          : record.input.kotaTanggal,
       tujuanPembelajaran: resolvedTpText,
       alurTujuanPembelajaran: record.input.alurTujuanPembelajaran || resolvedAtp.join('\n'),
       teacherSignature: currentUser?.teacherSignature || record.input.teacherSignature || '',
@@ -709,27 +1088,33 @@ export default function App() {
       schoolStamp: currentUser?.schoolStamp || record.input.schoolStamp || '',
       signaturePlacements: currentUser?.signaturePlacements || record.input.signaturePlacements,
     };
-    setFormInput(resolvedInput);
-    setModuleContent({
+    const preSyncContent: GeneratedModuleContent = {
       ...record.content,
       desainPembelajaran: {
         ...record.content.desainPembelajaran,
         alurTujuanPembelajaran: resolvedAtp,
       },
-    });
+    };
+    const synced = syncModulePertemuanConsistency(resolvedInput, preSyncContent);
+    hasRestoredOrEditedModuleRef.current = true;
+    setFormInput(synced.input);
+    setModuleContent(synced.content);
     setEditingModuleId(record.id);
     setHasSavedOnce(true);
     setIsNewModuleDraft(false);
+    if (currentUser) {
+      persistActiveDraftNow(currentUser.id, synced.input, synced.content, record.id, true);
+    }
     appliedCurriculumRef.current = {
-      jenjang: resolvedInput.jenjang,
-      mapel: resolvedInput.mapel,
-      kelas: resolvedInput.kelas,
-      semester: resolvedInput.semester,
-      pertemuanCount: resolvedInput.pertemuanCount,
-      materiPokok: resolvedInput.materiPokok,
-      capaianPembelajaran: resolvedInput.capaianPembelajaran,
-      tujuanPembelajaran: resolvedInput.tujuanPembelajaran,
-      alurTujuanPembelajaran: resolvedInput.alurTujuanPembelajaran || '',
+      jenjang: synced.input.jenjang,
+      mapel: synced.input.mapel,
+      kelas: synced.input.kelas,
+      semester: synced.input.semester,
+      pertemuanCount: synced.input.pertemuanCount,
+      materiPokok: synced.input.materiPokok,
+      capaianPembelajaran: synced.input.capaianPembelajaran,
+      tujuanPembelajaran: synced.input.tujuanPembelajaran,
+      alurTujuanPembelajaran: synced.input.alurTujuanPembelajaran || '',
     };
     setViewMode('full');
     showToast(`Membuka modul: ${record.title}`);
@@ -824,25 +1209,30 @@ export default function App() {
               <span className="hidden lg:inline">{saving ? 'Menyimpan...' : 'Simpan Modul'}</span>
             </button>
 
+            <button
+              type="button"
+              onClick={handleDownloadCurrentViewPdf}
+              disabled={downloadingPdf}
+              title="Download PDF Modul Ajar (A–F)"
+              className="px-3 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 rounded-xl text-xs sm:text-sm font-semibold transition shadow-md flex items-center gap-1.5 border border-emerald-400/30 whitespace-nowrap cursor-pointer disabled:opacity-60"
+            >
+              <FileDown className="w-4 h-4" />
+              <span className="hidden xl:inline">{downloadingPdf ? 'Menyiapkan...' : 'PDF'}</span>
+            </button>
+
             {hasSavedOnce && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="px-3 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 rounded-xl text-xs sm:text-sm font-semibold transition shadow-md flex items-center gap-1.5 border border-emerald-400/30 whitespace-nowrap cursor-pointer"
-                >
-                  <FileDown className="w-4 h-4" />
-                  <span className="hidden xl:inline">PDF</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => exportModuleToWord(formInput, moduleContent)}
-                  className="px-3 py-2 bg-gradient-to-r from-blue-700 to-indigo-700 hover:from-blue-600 hover:to-indigo-600 rounded-xl text-xs sm:text-sm font-semibold transition shadow-md flex items-center gap-1.5 border border-blue-400/30 whitespace-nowrap cursor-pointer"
-                >
-                  <FileSpreadsheet className="w-4 h-4" />
-                  <span className="hidden xl:inline">Word</span>
-                </button>
-              </>
+              <button
+                type="button"
+                onClick={() =>
+                  exportModuleToWord(syncedModule.input, syncedModule.content, {
+                    coreOnly: viewMode === 'inti',
+                  })
+                }
+                className="px-3 py-2 bg-gradient-to-r from-blue-700 to-indigo-700 hover:from-blue-600 hover:to-indigo-600 rounded-xl text-xs sm:text-sm font-semibold transition shadow-md flex items-center gap-1.5 border border-blue-400/30 whitespace-nowrap cursor-pointer"
+              >
+                <FileSpreadsheet className="w-4 h-4" />
+                <span className="hidden xl:inline">Word</span>
+              </button>
             )}
 
             <button
@@ -969,14 +1359,27 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setViewMode('full')}
-                className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-bold transition cursor-pointer ${
+                className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer ${
                   viewMode === 'full'
                     ? 'text-emerald-900 bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-200/80 shadow-sm'
                     : 'text-slate-700 hover:bg-slate-100/80'
                 }`}
               >
                 <FileText className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span>Dokumen Utuh (A-F)</span>
+                <span>Dokumen Utuh (A–G + Lampiran)</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setViewMode('inti')}
+                className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer ${
+                  viewMode === 'inti'
+                    ? 'text-emerald-900 bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-200/80 shadow-sm'
+                    : 'text-slate-700 hover:bg-slate-100/80'
+                }`}
+              >
+                <BookOpen className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>Modul Ajar Inti (A–F)</span>
               </button>
 
               <div className="pt-3 pb-1 px-1">
@@ -986,24 +1389,52 @@ export default function App() {
               </div>
 
               {[
-                { id: 'sec-identitas', label: 'A. Identitas Modul', icon: IdCard },
-                { id: 'sec-desain', label: 'B. Desain Pembelajaran', icon: Compass },
-                { id: 'sec-pengalaman', label: 'C. Pengalaman Belajar', icon: Presentation },
-                { id: 'sec-asesmen', label: 'D. Asesmen Pembelajaran', icon: ClipboardCheck },
-                { id: 'sec-glosarium', label: 'E. Glosarium, Pustaka & TTD', icon: BookMarked },
-                { id: 'sec-lampiran', label: 'F. Lampiran Lengkap (1–9)', icon: Paperclip },
+                { id: 'sec-identitas', label: 'A. Identitas Modul Ajar', icon: IdCard },
+                { id: 'sec-profil', label: 'B. Dimensi Profil Lulusan', icon: Award },
+                { id: 'sec-desain', label: 'C. Desain Pembelajaran', icon: Compass },
+                { id: 'sec-pengalaman', label: 'D. Pengalaman Belajar', icon: Presentation },
+                { id: 'sec-asesmen', label: 'E. Asesmen Pembelajaran', icon: ClipboardCheck },
+                { id: 'sec-glosarium', label: 'F. Glosarium, Pustaka & TTD', icon: BookMarked },
+                { id: 'sec-lampiran', label: 'G. Lampiran Lengkap (1–9)', icon: Paperclip },
               ].map((nav) => {
                 const Icon = nav.icon;
+                const isPengalaman = nav.id === 'sec-pengalaman';
                 return (
-                  <button
-                    key={nav.id}
-                    type="button"
-                    onClick={() => scrollToSection(nav.id)}
-                    className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100/80 transition pl-5 cursor-pointer text-left"
-                  >
-                    <Icon className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                    <span>{nav.label}</span>
-                  </button>
+                  <React.Fragment key={nav.id}>
+                    <button
+                      type="button"
+                      onClick={() => scrollToSection(nav.id)}
+                      className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100/80 transition pl-5 cursor-pointer text-left"
+                    >
+                      <span className="flex items-center gap-3 min-w-0">
+                        <Icon className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                        <span className="truncate">{nav.label}</span>
+                      </span>
+                      {isPengalaman && (
+                        <span className="text-[9px] font-black px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 tabular-nums shrink-0">
+                          {syncedModule.input.pertemuanCount}x
+                        </span>
+                      )}
+                    </button>
+                    {isPengalaman && (
+                      <div className="pl-9 pr-2 space-y-1 pb-1">
+                        {syncedModule.content.pengalamanBelajar.pertemuanList.map((p) => (
+                          <button
+                            key={p.pertemuanKe}
+                            type="button"
+                            onClick={() => scrollToSection(`sec-pertemuan-${p.pertemuanKe}`)}
+                            title={p.judulPertemuan}
+                            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[11px] font-medium text-emerald-800 bg-emerald-50/70 hover:bg-emerald-100 border border-emerald-200/70 transition text-left cursor-pointer"
+                          >
+                            <span className="font-bold tabular-nums shrink-0">
+                              Pertemuan {p.pertemuanKe}:
+                            </span>
+                            <span className="truncate text-slate-700">{p.judulPertemuan}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </React.Fragment>
                 );
               })}
             </nav>
@@ -1013,32 +1444,45 @@ export default function App() {
               <span className="text-[10px] font-extrabold text-teal-700 uppercase tracking-widest bg-teal-50 px-2 py-1 rounded-md border border-teal-200/60 block w-fit mb-2">
                 Daftar Lampiran (1–9)
               </span>
-              {[
-                { id: 'lampiran-asesmen-diagnostik', label: '1. Asesmen Diagnostik', icon: ClipboardCheck },
-                { id: 'lampiran-penilaian-sikap', label: '2. Penilaian Sikap (Non-Tes)', icon: UserCheck },
-                {
-                  id: 'lampiran-asesmen-formatif',
-                  label: getSubjectProfile(formInput.mapel).sidebarLampiran3Label,
-                  icon: ClipboardList,
-                },
-                { id: 'lampiran-asesmen-sumatif', label: '4. Asesmen Sumatif & Kinerja', icon: Award },
-                { id: 'lampiran-refleksi', label: '5. Refleksi & Umpan Balik', icon: MessageSquare },
-                { id: 'lampiran-materi', label: '6. Materi Pembelajaran Lengkap', icon: BookOpen },
-                { id: 'lampiran-media', label: '7. Media Pembelajaran Digital', icon: Laptop },
-                { id: 'lampiran-lkpd-cetak', label: '8. Lembar Kerja (LKPD) & Rubrik', icon: FileText },
-                { id: 'lampiran-pengayaan', label: '9. Pengayaan & Remedial', icon: ArrowUpRight },
-              ].map((item) => {
+              {(
+                [
+                  { id: 'lampiran-asesmen-diagnostik', label: '1. Asesmen Diagnostik', icon: ClipboardCheck },
+                  { id: 'lampiran-penilaian-sikap', label: '2. Penilaian Sikap (Non-Tes)', icon: UserCheck },
+                  {
+                    id: 'lampiran-asesmen-formatif',
+                    label: getSubjectProfile(syncedModule.input.mapel).sidebarLampiran3Label,
+                    icon: ClipboardList,
+                  },
+                  { id: 'lampiran-asesmen-sumatif', label: '4. Asesmen Sumatif & Kinerja', icon: Award },
+                  { id: 'lampiran-refleksi', label: '5. Refleksi & Umpan Balik', icon: MessageSquare },
+                  { id: 'lampiran-materi', label: '6. Materi Pembelajaran Lengkap', icon: BookOpen },
+                  { id: 'lampiran-media', label: '7. Media Pembelajaran Digital', icon: Laptop },
+                  { id: 'lampiran-lkpd-cetak', label: '8. Lembar Kerja (LKPD) & Rubrik', icon: FileText },
+                  { id: 'lampiran-pengayaan', label: '9. Pengayaan & Remedial', icon: ArrowUpRight },
+                ] as { id: LampiranPrintId; label: string; icon: typeof ClipboardCheck }[]
+              ).map((item) => {
                 const Icon = item.icon;
                 return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => scrollToSection(item.id)}
-                    className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-xs font-medium text-slate-700 hover:bg-slate-100/80 transition text-left cursor-pointer"
-                  >
-                    <Icon className="w-3.5 h-3.5 text-teal-600 shrink-0" />
-                    <span className="truncate">{item.label}</span>
-                  </button>
+                  <div key={item.id} className="flex items-center gap-1 group">
+                    <button
+                      type="button"
+                      onClick={() => scrollToSection(item.id)}
+                      className="flex-1 min-w-0 flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-700 hover:bg-slate-100/80 transition text-left cursor-pointer"
+                    >
+                      <Icon className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+                      <span className="truncate">{item.label}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDownloadPdf(item.id)}
+                      disabled={downloadingPdf}
+                      title={`Download PDF ${item.label} (hanya lampiran ini)`}
+                      className="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold text-emerald-800 bg-emerald-50/80 hover:bg-emerald-100 border border-emerald-200 transition cursor-pointer disabled:opacity-50"
+                    >
+                      <FileDown className="w-3 h-3 text-emerald-700" />
+                      <span>PDF</span>
+                    </button>
+                  </div>
                 );
               })}
 
@@ -1107,7 +1551,7 @@ export default function App() {
                     viewMode === 'attendance' ? 'bg-amber-400 text-slate-950' : 'bg-teal-700 text-white'
                   }`}
                 >
-                  {formInput.pertemuanCount}x
+                  {syncedModule.input.pertemuanCount}x
                 </span>
               </button>
 
@@ -1192,19 +1636,30 @@ export default function App() {
               </button>
               <button
                 type="button"
-                onClick={() => exportModuleToWord(formInput, moduleContent)}
-                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-50 hover:bg-blue-100 text-blue-900 rounded-xl text-xs font-bold transition border border-blue-200 cursor-pointer"
+                onClick={() =>
+                  exportModuleToWord(syncedModule.input, syncedModule.content, { coreOnly: true })
+                }
+                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 rounded-xl text-xs font-bold transition border border-emerald-200 cursor-pointer"
               >
-                <FileSpreadsheet className="w-4 h-4 text-blue-700" />
-                <span>Download Word (.doc)</span>
+                <FileSpreadsheet className="w-4 h-4 text-emerald-700" />
+                <span>Download Word Inti (A–F)</span>
               </button>
               <button
                 type="button"
-                onClick={() => window.print()}
-                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition border border-slate-300 cursor-pointer"
+                onClick={() => exportModuleToWord(syncedModule.input, syncedModule.content)}
+                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-50 hover:bg-blue-100 text-blue-900 rounded-xl text-xs font-bold transition border border-blue-200 cursor-pointer"
               >
-                <Printer className="w-4 h-4 text-slate-500" />
-                <span>Cetak / Download PDF</span>
+                <FileSpreadsheet className="w-4 h-4 text-blue-700" />
+                <span>Download Word Lengkap (.doc)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDownloadPdf('inti')}
+                disabled={downloadingPdf}
+                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-teal-50 hover:bg-teal-100 text-teal-950 rounded-xl text-xs font-bold transition border border-teal-300 cursor-pointer disabled:opacity-60"
+              >
+                <FileDown className="w-4 h-4 text-teal-700" />
+                <span>{downloadingPdf ? 'Menyiapkan PDF...' : 'Download PDF Modul Ajar (A–F)'}</span>
               </button>
               <button
                 type="button"
@@ -1299,12 +1754,12 @@ export default function App() {
                 )}
               </div>
             ) : viewMode === 'interactive-lkpd' ? (
-              <InteractiveLkpdView input={formInput} content={moduleContent} />
+              <InteractiveLkpdView input={syncedModule.input} content={syncedModule.content} />
             ) : viewMode === 'kktp' ? (
               <KktpView
                 authToken={authToken}
-                input={formInput}
-                content={moduleContent}
+                input={syncedModule.input}
+                content={syncedModule.content}
                 onUpdateKktp={(nextKktp: KktpData) =>
                   setModuleContent((prev) => ({ ...prev, kktp: nextKktp }))
                 }
@@ -1313,15 +1768,15 @@ export default function App() {
             ) : viewMode === 'attendance' ? (
               <AbsensiSiswaView
                 authToken={authToken}
-                input={formInput}
-                content={moduleContent}
+                input={syncedModule.input}
+                content={syncedModule.content}
                 onNotify={showToast}
               />
             ) : viewMode === 'bank-soal' ? (
               <BankSoalView
                 authToken={authToken}
-                input={formInput}
-                content={moduleContent}
+                input={syncedModule.input}
+                content={syncedModule.content}
                 onUpdateBankSoal={(bank: BankSoalData) =>
                   setModuleContent((prev) => ({ ...prev, bankSoal50: bank }))
                 }
@@ -1330,8 +1785,8 @@ export default function App() {
             ) : viewMode === 'interactive-media' ? (
               <InteractiveMediaView
                 authToken={authToken}
-                input={formInput}
-                content={moduleContent}
+                input={syncedModule.input}
+                content={syncedModule.content}
                 onNotify={showToast}
                 initialSid={mediaSid}
                 onSidChange={setMediaSid}
@@ -1339,11 +1794,13 @@ export default function App() {
               />
             ) : (
               <ModuleDocumentView
-                input={formInput}
-                content={moduleContent}
+                input={syncedModule.input}
+                content={syncedModule.content}
                 editMode={editMode}
                 onToggleEditMode={() => setEditMode((prev) => !prev)}
                 onOpenInteractiveMedia={() => setViewMode('interactive-media')}
+                onDownloadPdf={handleDownloadPdf}
+                mode={viewMode === 'inti' ? 'inti' : 'full'}
               />
             )}
           </main>
@@ -1361,11 +1818,10 @@ export default function App() {
       {/* Pengaturan & Generator Modal */}
       <SettingsModal
         open={settingsOpen}
-        value={formInput}
+        value={syncedModule.input}
+        appliedSnapshot={appliedCurriculumRef.current}
         generating={generating}
         isNewModuleDraft={isNewModuleDraft}
-        willRebuildContent={hasCurriculumIdentityChanged}
-        onChange={setFormInput}
         onSaveSignatureAsset={handleSaveSignatureAsset}
         onSavePlacements={handleSaveSignaturePlacements}
         onApplySignatures={() => handleApplyAllSignatures(false)}

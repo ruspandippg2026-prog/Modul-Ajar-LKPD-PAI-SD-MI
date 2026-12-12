@@ -3,20 +3,24 @@
 @layer base {
   body {
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    font-variant-numeric: lining-nums tabular-nums;
     background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
     color: #1e293b;
   }
 
   .font-serif-title {
-    font-family: 'Playfair Display', Georgia, serif;
+    font-family: 'Noto Serif', 'Playfair Display', 'Times New Roman', serif;
+    font-variant-numeric: lining-nums tabular-nums;
   }
 
   .font-diploma-crest {
-    font-family: 'Cinzel', 'Playfair Display', Georgia, serif;
+    font-family: 'Cinzel', 'Noto Serif', 'Times New Roman', serif;
+    font-variant-numeric: lining-nums;
   }
 
   .font-diploma-prose {
-    font-family: 'Cormorant Garamond', 'Playfair Display', Georgia, serif;
+    font-family: 'Cormorant Garamond', 'Noto Serif', 'Times New Roman', serif;
+    font-variant-numeric: lining-nums;
   }
 }
 
@@ -48,6 +52,16 @@
 }
 
 /* Top-aligned table cells and straight flush right-aligned document prose */
+.modul-doc-sheet {
+  font-family: 'Noto Serif', 'Times New Roman', serif;
+  font-variant-numeric: lining-nums tabular-nums;
+  color: #0f172a;
+}
+
+.modul-doc-sheet .font-arabic {
+  font-family: 'Amiri', 'Traditional Arabic', serif;
+}
+
 .modul-doc-sheet table {
   width: 100%;
   border-collapse: collapse;
@@ -90,6 +104,7 @@
     color: #0f172a !important;
     font-size: 10.5pt !important;
     line-height: 1.5 !important;
+    font-variant-numeric: lining-nums tabular-nums !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
     min-height: 0 !important;
@@ -114,6 +129,39 @@
     min-height: 255mm;
     page-break-before: always;
     break-before: page;
+  }
+
+  body[data-print-scope="inti"] #sec-lampiran {
+    display: none !important;
+  }
+
+  body[data-print-scope="lampiran-only"] #doc-header,
+  body[data-print-scope="lampiran-only"] #sec-identitas,
+  body[data-print-scope="lampiran-only"] #sec-profil,
+  body[data-print-scope="lampiran-only"] #sec-desain,
+  body[data-print-scope="lampiran-only"] #sec-pengalaman,
+  body[data-print-scope="lampiran-only"] #sec-asesmen,
+  body[data-print-scope="lampiran-only"] #sec-glosarium,
+  body[data-print-scope="lampiran-only"] #sec-lampiran-header {
+    display: none !important;
+  }
+
+  body[data-print-scope="lampiran-only"] #sec-lampiran {
+    page-break-before: auto !important;
+    break-before: auto !important;
+    padding-top: 0 !important;
+    margin-top: 0 !important;
+  }
+
+  body[data-print-scope="lampiran-only"] .lampiran-list-container,
+  body[data-print-scope="lampiran-only"] .lampiran-list-container > * {
+    margin-top: 0 !important;
+  }
+
+  body[data-print-scope="lampiran-only"] #sec-lampiran .lampiran-page {
+    page-break-before: auto !important;
+    break-before: auto !important;
+    min-height: 0 !important;
   }
 
   .avoid-break {

@@ -382,7 +382,7 @@ export async function downloadCertificatePng({
 
   // School header
   ctx.fillStyle = '#0C3B2E';
-  ctx.font = 'bold 21px Cinzel, "Playfair Display", Georgia, serif';
+  ctx.font = 'bold 21px Cinzel, "Playfair Display", "Noto Serif", serif';
   ctx.fillText(input.schoolName.toUpperCase(), W / 2, 198);
 
   if (nomorSertifikat) {
@@ -393,7 +393,7 @@ export async function downloadCertificatePng({
 
   // Main Certificate Title
   ctx.fillStyle = '#092D23';
-  ctx.font = 'bold 62px Cinzel, "Playfair Display", Georgia, serif';
+  ctx.font = 'bold 62px Cinzel, "Playfair Display", "Noto Serif", serif';
   ctx.fillText('SERTIFIKAT PENGHARGAAN', W / 2, 294);
 
   // Gold hairline divider with central diamond ornament
@@ -428,17 +428,17 @@ export async function downloadCertificatePng({
 
   // Zero-pill engraved rank kicker
   ctx.fillStyle = theme.inkHex;
-  ctx.font = 'bold 21px Cinzel, Georgia, serif';
+  ctx.font = 'bold 21px Cinzel, "Noto Serif", serif';
   ctx.fillText(theme.kicker, W / 2, 386);
 
   // Dedication line
   ctx.fillStyle = '#57534E';
-  ctx.font = 'italic 27px "Cormorant Garamond", Georgia, serif';
+  ctx.font = 'italic 27px "Cormorant Garamond", "Noto Serif", serif';
   ctx.fillText('Dengan rasa hormat dan apresiasi setinggi-tingginya diberikan kepada:', W / 2, 446);
 
   // Winner Name
   ctx.fillStyle = '#141917';
-  ctx.font = 'bold 62px "Playfair Display", Georgia, serif';
+  ctx.font = 'bold 62px "Playfair Display", "Noto Serif", serif';
   ctx.fillText(winner.nama, W / 2, 518);
 
   // Tapered antique gold underline beneath winner name
@@ -462,7 +462,7 @@ export async function downloadCertificatePng({
   const desc = `Atas prestasi akademik gemilang dengan meraih Peringkat ${rank} (Nilai Terbaik ${theme.roman}) melalui perolehan skor ${winner.skor} pada ${quizTitle}, mata pelajaran ${input.mapel}, ${input.kelas} (${semesterLabel}) Tahun Pelajaran ${input.tahunPelajaran}.`;
 
   ctx.fillStyle = '#292524';
-  ctx.font = '500 28px "Cormorant Garamond", Georgia, serif';
+  ctx.font = '500 28px "Cormorant Garamond", "Noto Serif", serif';
   const lines = wrapText(ctx, desc, 1180);
   let textY = winner.nis ? 654 : 636;
   for (const line of lines) {
@@ -476,7 +476,7 @@ export async function downloadCertificatePng({
   const sigHeaderY = 830;
 
   ctx.fillStyle = '#57534E';
-  ctx.font = 'italic 23px "Cormorant Garamond", Georgia, serif';
+  ctx.font = 'italic 23px "Cormorant Garamond", "Noto Serif", serif';
   ctx.fillText('Mengetahui,', leftSigX, sigHeaderY);
   ctx.fillText(tanggalTerbit || input.kotaTanggal, rightSigX, sigHeaderY);
 

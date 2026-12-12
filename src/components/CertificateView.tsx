@@ -874,17 +874,53 @@ export const CertificateView: React.FC<CertificateViewProps> = ({
   const hasTeacherSig = isSafeImageDataUrl(input.teacherSignature);
   const placements = input.signaturePlacements;
 
-  const kepsekStyle: React.CSSProperties = {
-    transform: `translate(${placements?.headmasterSignature?.offsetX ?? 0}px, ${placements?.headmasterSignature?.offsetY ?? 0}px) scale(${(placements?.headmasterSignature?.scale ?? 100) / 100})`,
-    transformOrigin: 'center center',
-  };
+  const kepsekScale = Math.max(40, Math.min(200, placements?.headmasterSignature?.scale ?? 100)) / 100;
+  const stampScale = Math.max(40, Math.min(200, placements?.schoolStamp?.scale ?? 100)) / 100;
+  const teacherScale = Math.max(40, Math.min(200, placements?.teacherSignature?.scale ?? 100)) / 100;
+
+  const kepsekOffsetX = placements?.headmasterSignature?.offsetX ?? 0;
+  const kepsekOffsetY = placements?.headmasterSignature?.offsetY ?? 0;
+  const stampOffsetX = placements?.schoolStamp?.offsetX ?? 0;
+  const stampOffsetY = placements?.schoolStamp?.offsetY ?? 0;
+  const teacherOffsetX = placements?.teacherSignature?.offsetX ?? 0;
+  const teacherOffsetY = placements?.teacherSignature?.offsetY ?? 0;
+
+  const certStampHeightPx = Math.round(74 * stampScale);
+  const certKepsekHeightPx = Math.round(70 * kepsekScale);
+  const certTeacherHeightPx = Math.round(70 * teacherScale);
+  const certMaxOffsetY = Math.max(
+    hasHeadmasterSig ? Math.abs(kepsekOffsetY) : 0,
+    hasStamp ? Math.abs(stampOffsetY) : 0,
+    hasTeacherSig ? Math.abs(teacherOffsetY) : 0,
+  );
+  const certSigRowMinHeight = Math.max(
+    96,
+    Math.max(
+      hasStamp ? certStampHeightPx : 0,
+      hasHeadmasterSig ? certKepsekHeightPx : 0,
+      hasTeacherSig ? certTeacherHeightPx : 0,
+    ) +
+      certMaxOffsetY * 2 +
+      16,
+  );
+
   const stampStyle: React.CSSProperties = {
-    transform: `translate(${placements?.schoolStamp?.offsetX ?? 0}px, ${placements?.schoolStamp?.offsetY ?? 0}px) scale(${(placements?.schoolStamp?.scale ?? 100) / 100})`,
-    transformOrigin: 'center center',
+    height: `${certStampHeightPx}px`,
+    width: 'auto',
+    maxWidth: hasHeadmasterSig ? '44%' : '100%',
+    transform: `translate(${stampOffsetX}px, ${stampOffsetY}px)`,
+  };
+  const kepsekStyle: React.CSSProperties = {
+    height: `${certKepsekHeightPx}px`,
+    width: 'auto',
+    maxWidth: hasStamp ? '50%' : '100%',
+    transform: `translate(${kepsekOffsetX}px, ${kepsekOffsetY}px)`,
   };
   const teacherStyle: React.CSSProperties = {
-    transform: `translate(${placements?.teacherSignature?.offsetX ?? 0}px, ${placements?.teacherSignature?.offsetY ?? 0}px) scale(${(placements?.teacherSignature?.scale ?? 100) / 100})`,
-    transformOrigin: 'center center',
+    height: `${certTeacherHeightPx}px`,
+    width: 'auto',
+    maxWidth: '100%',
+    transform: `translate(${teacherOffsetX}px, ${teacherOffsetY}px)`,
   };
 
   return (
@@ -1265,13 +1301,16 @@ export const CertificateView: React.FC<CertificateViewProps> = ({
                       <div className="text-center space-y-0.5">
                         <p className="font-diploma-prose italic text-sm text-[#57534E]">Mengetahui,</p>
                         <p className="font-semibold text-[#1C1917]">Kepala {input.schoolName}</p>
-                        <div className="relative h-24 flex items-center justify-center">
+                        <div
+                          style={{ minHeight: `${certSigRowMinHeight}px` }}
+                          className="relative py-2 flex items-center justify-center gap-3"
+                        >
                           {hasStamp && (
                             <img
                               src={input.schoolStamp}
                               alt="Stempel Sekolah"
                               style={stampStyle}
-                              className="absolute left-4 sm:left-6 top-1 h-20 w-20 object-contain opacity-90 mix-blend-multiply pointer-events-none select-none"
+                              className="relative z-0 shrink-0 object-contain opacity-90 mix-blend-multiply pointer-events-none select-none"
                             />
                           )}
                           {hasHeadmasterSig && (
@@ -1279,7 +1318,7 @@ export const CertificateView: React.FC<CertificateViewProps> = ({
                               src={input.headmasterSignature}
                               alt={`TTD ${input.headmasterName}`}
                               style={kepsekStyle}
-                              className="relative z-10 max-h-20 max-w-[160px] object-contain pointer-events-none select-none"
+                              className="relative z-10 min-w-0 object-contain pointer-events-none select-none"
                             />
                           )}
                         </div>
@@ -1316,13 +1355,16 @@ export const CertificateView: React.FC<CertificateViewProps> = ({
                           {state.tanggalTerbit || input.kotaTanggal}
                         </p>
                         <p className="font-semibold text-[#1C1917]">Guru Mata Pelajaran</p>
-                        <div className="relative h-24 flex items-center justify-center">
+                        <div
+                          style={{ minHeight: `${certSigRowMinHeight}px` }}
+                          className="relative py-2 flex items-center justify-center"
+                        >
                           {hasTeacherSig && (
                             <img
                               src={input.teacherSignature}
                               alt={`TTD ${input.teacherName}`}
                               style={teacherStyle}
-                              className="max-h-20 max-w-[160px] object-contain pointer-events-none select-none"
+                              className="max-w-full object-contain pointer-events-none select-none"
                             />
                           )}
                         </div>

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Check, ClipboardEdit, Copy, Printer } from 'lucide-react';
-import { getSubjectProfile } from '../data/paiCurriculum';
+import { getSubjectProfile, syncModulePertemuanConsistency } from '../data/paiCurriculum';
 import type { GeneratedModuleContent, ModuleFormInput } from '../types/module';
 
 interface InteractiveLkpdViewProps {
@@ -8,16 +8,26 @@ interface InteractiveLkpdViewProps {
   content: GeneratedModuleContent;
 }
 
-export const InteractiveLkpdView: React.FC<InteractiveLkpdViewProps> = ({ input, content }) => {
+export const InteractiveLkpdView: React.FC<InteractiveLkpdViewProps> = ({
+  input: rawInput,
+  content: rawContent,
+}) => {
+  const { input, content } = syncModulePertemuanConsistency(rawInput, rawContent);
   const [namaSiswa, setNamaSiswa] = useState('');
   const [kelasSiswa, setKelasSiswa] = useState(input.kelas);
   const [kelompok, setKelompok] = useState('');
+  const [selectedPertemuan, setSelectedPertemuan] = useState<'all' | number>('all');
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [refleksiSiswa, setRefleksiSiswa] = useState('');
   const [submitted, setSubmitted] = useState(false);
   const [copied, setCopied] = useState(false);
 
   const subjectProfile = getSubjectProfile(input.mapel);
+  const tugasList = content.lampiran8Lkpd.tugasPerPertemuan;
+  const visibleTugas =
+    selectedPertemuan === 'all'
+      ? tugasList
+      : tugasList.filter((t) => t.nomor === selectedPertemuan);
 
   useEffect(() => {
     setKelasSiswa(input.kelas);
@@ -27,7 +37,14 @@ export const InteractiveLkpdView: React.FC<InteractiveLkpdViewProps> = ({ input,
     setAnswers({});
     setRefleksiSiswa('');
     setSubmitted(false);
+    setSelectedPertemuan('all');
   }, [input.mapel, input.materiPokok, input.pertemuanCount]);
+
+  useEffect(() => {
+    if (selectedPertemuan !== 'all' && selectedPertemuan > input.pertemuanCount) {
+      setSelectedPertemuan('all');
+    }
+  }, [input.pertemuanCount, selectedPertemuan]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -37,11 +54,11 @@ export const InteractiveLkpdView: React.FC<InteractiveLkpdViewProps> = ({ input,
   const handleCopyResult = async () => {
     const lines = [
       `HASIL LKPD INTERAKTIF - ${input.mapel}`,
-      `Jenjang: ${input.jenjang} | Kelas: ${kelasSiswa} | Semester ${input.semester}`,
+      `Jenjang: ${input.jenjang} | Kelas: ${kelasSiswa} | Semester ${input.semester} | ${input.pertemuanCount}x Pertemuan`,
       `Materi: ${input.materiPokok}`,
       `Nama Murid: ${namaSiswa || '-'} | Kelompok: ${kelompok || '-'}`,
       '',
-      ...content.lampiran8Lkpd.tugasPerPertemuan.flatMap((t) => [
+      ...tugasList.flatMap((t) => [
         `Aktivitas ${t.nomor}: ${t.judulAktivitas}`,
         ...t.daftarSoal.map((soal, idx) => {
           const key = `${t.nomor}-${idx}`;
@@ -65,13 +82,43 @@ export const InteractiveLkpdView: React.FC<InteractiveLkpdViewProps> = ({ input,
             <span>LEMBAR KERJA MURID (LKPD) INTERAKTIF</span>
           </h2>
           <p className="text-xs text-slate-600 mt-1">
-            Isi lembar kerja berikut sesuai hasil diskusi kelompok atau kerja mandiri ({input.jenjang} · {input.kelas} · Semester {input.semester}).
+            Isi lembar kerja berikut sesuai hasil diskusi kelompok atau kerja mandiri ({input.jenjang} · {input.kelas} · Semester {input.semester} · {input.pertemuanCount}x Pertemuan).
           </p>
         </div>
         <span className="text-xs bg-amber-500 text-slate-950 font-black px-3.5 py-1.5 rounded-full uppercase tracking-wider shadow">
           Formulir Digital
         </span>
       </div>
+
+      {tugasList.length > 1 && (
+        <div className="no-print flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setSelectedPertemuan('all')}
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+              selectedPertemuan === 'all'
+                ? 'bg-amber-500 text-slate-950 border-amber-600 shadow-sm'
+                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+            }`}
+          >
+            Semua ({tugasList.length} Pertemuan)
+          </button>
+          {tugasList.map((t) => (
+            <button
+              key={t.nomor}
+              type="button"
+              onClick={() => setSelectedPertemuan(t.nomor)}
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                selectedPertemuan === t.nomor
+                  ? 'bg-emerald-800 text-white border-emerald-900 shadow-sm'
+                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+              }`}
+            >
+              Pertemuan Ke-{t.nomor}
+            </button>
+          ))}
+        </div>
+      )}
 
       <form onSubmit={handleSubmit} className="space-y-6 text-xs sm:text-sm">
         {/* Identitas Murid */}
@@ -110,38 +157,48 @@ export const InteractiveLkpdView: React.FC<InteractiveLkpdViewProps> = ({ input,
         </div>
 
         {/* Tugas per Pertemuan */}
-        {content.lampiran8Lkpd.tugasPerPertemuan.map((tugas) => (
-          <div
-            key={tugas.nomor}
-            className="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4"
-          >
-            <div className="border-b border-slate-200 pb-2.5">
-              <h3 className="font-serif-title font-bold text-slate-900 text-sm sm:text-base">
-                Aktivitas {tugas.nomor}: {tugas.judulAktivitas}
-              </h3>
-              <p className="text-xs text-slate-600 mt-1">{tugas.instruksi}</p>
+        {visibleTugas.map((tugas) => {
+          const matchedMeeting = content.pengalamanBelajar.pertemuanList.find(
+            (p) => p.pertemuanKe === tugas.nomor,
+          );
+          return (
+            <div
+              key={tugas.nomor}
+              className="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4"
+            >
+              <div className="border-b border-slate-200 pb-2.5">
+                <h3 className="font-serif-title font-bold text-slate-900 text-sm sm:text-base">
+                  Aktivitas {tugas.nomor}: {tugas.judulAktivitas}
+                </h3>
+                {matchedMeeting && (
+                  <p className="text-[11px] font-semibold text-emerald-800 mt-0.5">
+                    Fokus Modul Pertemuan Ke-{matchedMeeting.pertemuanKe}: {matchedMeeting.judulPertemuan}
+                  </p>
+                )}
+                <p className="text-xs text-slate-600 mt-1">{tugas.instruksi}</p>
+              </div>
+              <div className="space-y-4">
+                {tugas.daftarSoal.map((soal, idx) => {
+                  const key = `${tugas.nomor}-${idx}`;
+                  return (
+                    <div key={key} className="space-y-1.5">
+                      <label className="block font-semibold text-slate-800 text-xs sm:text-sm">
+                        {idx + 1}. {soal}
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={answers[key] || ''}
+                        onChange={(e) => setAnswers((prev) => ({ ...prev, [key]: e.target.value }))}
+                        placeholder="Tuliskan jawabanmu di sini..."
+                        className="w-full p-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none text-xs sm:text-sm"
+                      />
+                    </div>
+                  );
+                })}
+              </div>
             </div>
-            <div className="space-y-4">
-              {tugas.daftarSoal.map((soal, idx) => {
-                const key = `${tugas.nomor}-${idx}`;
-                return (
-                  <div key={key} className="space-y-1.5">
-                    <label className="block font-semibold text-slate-800 text-xs sm:text-sm">
-                      {idx + 1}. {soal}
-                    </label>
-                    <textarea
-                      rows={2}
-                      value={answers[key] || ''}
-                      onChange={(e) => setAnswers((prev) => ({ ...prev, [key]: e.target.value }))}
-                      placeholder="Tuliskan jawabanmu di sini..."
-                      className="w-full p-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none text-xs sm:text-sm"
-                    />
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        ))}
+          );
+        })}
 
         {/* Refleksi Murid */}
         <div className="bg-emerald-50/60 p-5 sm:p-6 rounded-2xl border border-emerald-200 space-y-2.5">
